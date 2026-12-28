@@ -1,0 +1,98 @@
+\documentclass[12pt,a4paper,oneside]{report}
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Termes}
+\setsansfont{TeX Gyre Heros}
+\setmonofont{DejaVu Sans Mono}[Scale=0.78]
+\newfontfamily\symfont{DejaVu Sans}
+\newcommand{\sym}[1]{{\symfont #1}}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=3cm,right=2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{stmaryrd}
+\usepackage{graphicx,booktabs,tabularx,multirow,array,longtable}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+\setstretch{1.18}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{3em}
+\setlist{itemsep=1pt,topsep=3pt}
+
+\definecolor{acc}{HTML}{1D6FA5}
+\definecolor{codebg}{HTML}{F5F8FB}
+\titleformat{\chapter}[hang]{\sffamily\bfseries\Large\color{acc}}{\chaptertitlename\ \thechapter.}{0.6em}{}
+\titlespacing*{\chapter}{0pt}{-10pt}{14pt}
+\titleformat{\section}{\sffamily\bfseries\large}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\sffamily\bfseries\normalsize}{\thesubsection}{0.6em}{}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily LogicSynth – Đề tài 35}
+\fancyhead[R]{\small\sffamily\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\captionsetup[table]{name=Bảng}
+\captionsetup[figure]{name=Hình}
+\floatname{algorithm}{Thuật toán}
+\renewcommand{\algorithmicrequire}{\textbf{Vào:}}
+\renewcommand{\algorithmicensure}{\textbf{Ra:}}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Định lý}[chapter]
+\newtheorem{lemma}[theorem]{Bổ đề}
+\newtheorem{proposition}[theorem]{Mệnh đề}
+\newtheorem{corollary}[theorem]{Hệ quả}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Định nghĩa}
+\newtheorem{example}[theorem]{Ví dụ}
+\newtheorem{remark}[theorem]{Nhận xét}
+\renewcommand{\proofname}{Chứng minh}
+
+\lstdefinelanguage{Lean}{
+  morekeywords={theorem,def,abbrev,inductive,where,by,fun,match,with,namespace,end,structure,
+    deriving,have,show,rw,cases,generalize,intro,apply,exact,rfl,decide,omega,constructor,
+    revert,change,subst,at,Prop,Bool,Nat,List,true,false},
+  sensitive=true, morecomment=[l]{--}, morecomment=[s]{/-}{-/}, morestring=[b]"}
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{codebg},frame=single,
+  rulecolor=\color{acc!40},breaklines=true,columns=fullflexible,keepspaces=true,
+  keywordstyle=\color{acc}\bfseries,commentstyle=\color{gray}\itshape,stringstyle=\color{orange!70!black},
+  xleftmargin=4pt,xrightmargin=4pt,aboveskip=6pt,belowskip=6pt,showstringspaces=false,
+  extendedchars=true}
+
+\newcommand{\lit}{\operatorname{lit}}
+\newcommand{\ON}{\mathrm{ON}}
+\newcommand{\DC}{\mathrm{DC}}
+\newcommand{\OFF}{\mathrm{OFF}}
+\newcommand{\PI}{\mathrm{PI}}
+\newcommand{\B}{\{0,1\}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\bibname}{Tài liệu tham khảo}
+\renewcommand{\appendixname}{Phụ lục}
+\renewcommand{\chaptername}{Chương}
+\begin{document}
+\input{title}
+\pagenumbering{roman}
+\input{abstract}
+{\setstretch{1.05}\tableofcontents}
+\clearpage
+\pagenumbering{arabic}
+\input{ch1}
+\input{ch2}
+\input{ch3}
+\input{ch4}
+\input{ch5}
+\input{ch6}
+\input{ch7}
+\input{ch8}
+\input{refs}
+\appendix
+\input{appendix}
+\end{document}

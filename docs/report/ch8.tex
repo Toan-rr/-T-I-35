@@ -1,0 +1,29 @@
+\chapter{Kết luận và hướng phát triển}
+LogicSynth hiện thực trọn chuỗi \emph{bài toán thực tiễn $\to$ mô hình rời rạc $\to$ thuật toán có chứng minh $\to$ sản phẩm $\to$ đánh giá thực nghiệm} cho bài toán tổng hợp mạch logic tổ hợp. Đối chiếu với yêu cầu của Đề tài 35:
+\begin{table}[h]\centering\small
+\begin{tabularx}{\textwidth}{@{}lXl@{}}\toprule
+\textbf{Mục} & \textbf{Đã thực hiện} & \textbf{Ở đâu}\\\midrule
+F1 & Nhập bảng chân lý, minterm/maxterm, biểu thức, PLA; nhiều đầu ra & Chương 5\\
+F2 & Bìa Karnaugh tới 6 biến có tô nhóm; bảng Quine–McCluskey từng bước & Hình~\ref{fig:kmap}, Chương 5\\
+F3 & SOP và POS tối thiểu; giá trị không xác định; chia sẻ implicant nhiều đầu ra & Mục~\ref{sec:cover}, Hệ quả~\ref{cor:pos}\\
+F4 & Ánh xạ AON / chỉ NAND / chỉ NOR, fan-in, bảng chi phí; vẽ sơ đồ & Định lý~\ref{thm:map}, Hình~\ref{fig:fa}\\
+F5 & Verilog cấu trúc và testbench vét cạn tự sinh & Chương 5\\
+T1 & Chứng minh dạng tối thiểu chỉ gồm implicant nguyên tố (giấy và Lean) & Định lý~\ref{thm:65}, Mục~\ref{sec:lean}\\
+T2 & QM tìm đủ implicant nguyên tố; độ phức tạp; $\Omega(3^n/n)$ & Định lý~\ref{thm:qm}, Mệnh đề~\ref{prop:lower}\\
+T3 & Petrick, nhánh cận, implicant thiết yếu (chứng minh) & Mục~\ref{sec:cover}\\
+T4 & \{NAND\}, \{NOR\} đầy đủ; AND–OR $\to$ NAND–NAND đúng (Lean) & Mục~\ref{sec:lean}\\
+N1 & Kiểm chứng vét cạn mọi mạch ($n\le16$) & Chương 6\\
+N2 & So sánh số từ tố với Espresso trên MCNC & Mục~\ref{sec:exp-mcnc}\\
+Mở rộng & Hazard tĩnh-1, dạng không chạy đua, mô phỏng dạng sóng & Mục~\ref{sec:hazardproof}, Hình~\ref{fig:wave}\\
+\bottomrule\end{tabularx}\end{table}
+
+Kết quả chính: trên toàn bộ $65\,536$ hàm 4 biến và 29/30 mạch MCNC, nghiệm được chứng nhận tối ưu; không mạch nào kém Espresso về số từ tố và 8 mạch tốt hơn; giai đoạn gộp nhanh hơn bản giáo trình tới 154 lần.
+
+\paragraph{Hướng phát triển.}
+\begin{enumerate}
+\item Heuristic Espresso (EXPAND–IRREDUNDANT–REDUCE) cho hàm nhiều biến, dùng phép toán trên cube thay vì liệt kê implicant nguyên tố; bộ giải chính xác hiện tại làm thước đo chất lượng.
+\item Cận dưới LP/Lagrange ở mọi nút nhánh cận, cài lõi phủ bằng Rust hoặc C++ (WebAssembly để vẫn chạy trong trình duyệt).
+\item Tối ưu nhiều mức (phân tích nhân tử, AIG) và ánh xạ công nghệ bằng phủ cây tối ưu theo thư viện ô chuẩn.
+\item Hazard động và hazard khi nhiều đầu vào cùng đổi; mô phỏng với trễ cổng khác nhau.
+\item Hình thức hóa tính đúng của chính thuật toán gộp (bất biến vòng lặp của Thuật toán~\ref{alg:qm}) trong Lean.
+\end{enumerate}

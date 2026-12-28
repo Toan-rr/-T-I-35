@@ -1,0 +1,35 @@
+\chapter{Thảo luận}
+
+\section{Phân loại kết quả (yêu cầu M5)}
+\paragraph{(a) Mệnh đề đã chứng minh.}
+\begin{itemize}
+\item Tính đúng của Thuật toán~\ref{alg:qm} (Định lý~\ref{thm:qm}), độ phức tạp $O(n3^n)$ kỳ vọng; tồn tại hàm có $\Theta(3^n/n)$ implicant nguyên tố (Mệnh đề~\ref{prop:lower}).
+\item Rút gọn bảng phủ bảo toàn tối ưu; Petrick cho mọi phủ tối tiểu; nhánh cận đúng và cận dưới khi dừng sớm hợp lệ; tham lam đạt $H(d)$ (Bổ đề~\ref{lem:reduce}–\ref{lem:lb}, Định lý~\ref{thm:bnb},~\ref{thm:chvatal}).
+\item Khi bài toán phủ được giải hết, đầu ra là DNF tối thiểu theo (số từ tố, số hội sơ cấp) (Bổ đề~\ref{lem:lex}); đối ngẫu cho POS; chỉ cần MO-prime cho bài toán nhiều đầu ra.
+\item Ánh xạ NAND/NOR, khử cặp đảo, băm cấu trúc bảo toàn hàm (Định lý~\ref{thm:map}); điều kiện không chạy đua (Định lý~\ref{thm:hazard}).
+\item Phần đã hình thức hóa trong Lean 4: tính đầy đủ của \{NAND\}, \{NOR\}; NAND–NAND đúng với mọi DNF; bổ đề gộp; Định lý 6.5.
+\end{itemize}
+\paragraph{(b) Kết quả tính toán trên dữ liệu thử nghiệm.}
+\begin{itemize}
+\item Trên $65\,536$ hàm 4 biến và 30 mạch MCNC đã thử, mọi mạch sinh ra đều đúng (kiểm chứng vét cạn, 11 mạch thêm bằng yosys).
+\item Trên 30 mạch MCNC, số từ tố khi tối thiểu từng đầu ra không lớn hơn Espresso ở cả 30 mạch, nhỏ hơn ở 8 mạch. Các con số này chỉ đúng cho bộ mạch, phiên bản Espresso (pyeda 0.29) và giới hạn thời gian đã nêu.
+\item Hàm ngẫu nhiên tới 8 biến hầu như luôn được chứng nhận tối ưu trong dưới 1 giây; với 9–10 biến, gap tới 10–20\% ở giới hạn 10 giây.
+\end{itemize}
+\paragraph{(c) Nhận định cần kiểm chứng thêm.}
+\begin{itemize}
+\item Ưu thế về số từ tố so với Espresso có thể không còn trên mạch nhiều đầu vào hơn (Espresso được thiết kế cho hàng chục, hàng trăm biến, LogicSynth thì không).
+\item Mô hình chi phí transistor là xấp xỉ; diện tích, độ trễ và công suất thực phụ thuộc thư viện ô chuẩn và bố trí. Mức giảm chi phí đo được \emph{không} là khẳng định về hiệu quả trên chip thật.
+\item Chưa đo khả năng sử dụng với người học (giao diện mới chỉ được nhóm tự đánh giá).
+\end{itemize}
+
+\section{Hạn chế}
+\begin{enumerate}
+\item \textbf{Bùng nổ tổ hợp.} Theo Mệnh đề~\ref{prop:lower}, số implicant nguyên tố có thể mũ; với hàm dày 14–16 biến, giai đoạn gộp vẫn nhanh (dưới 1 s tới $n=14$) nhưng bài toán phủ chỉ cho nghiệm khả thi kèm cận dưới.
+\item \textbf{Nhiều đầu ra.} Mục tiêu \eqref{eq:multi} không tính chính xác số kết nối vào cổng OR; nhóm khắc phục bằng cách so sánh với phương án độc lập và giữ phương án tốt hơn, nhưng không chứng nhận tối ưu theo tổng số đầu vào cổng.
+\item \textbf{Ánh xạ công nghệ} là viết lại cục bộ, không phải phủ cây tối ưu (tree covering) theo thư viện ô chuẩn; không có tối ưu nhiều mức.
+\item \textbf{Hazard} chỉ xét hazard tĩnh-1, mạch hai mức, thay đổi một đầu vào; chưa xét hazard động và thay đổi nhiều đầu vào.
+\item \textbf{Hiệu năng bài toán phủ} bị giới hạn bởi Python ở mỗi nút nhánh cận; cài phần này bằng ngôn ngữ biên dịch hoặc dùng cận LP ở mọi nút là hướng cải thiện rõ nhất.
+\end{enumerate}
+
+\section{Rủi ro khi áp dụng thực tế}
+Mạch hai mức tối thiểu chưa chắc là mạch tốt nhất sau tổng hợp nhiều mức; trong một luồng thiết kế thật, LogicSynth phù hợp cho khối nhỏ, cho giảng dạy, và làm bộ tạo dạng SOP chính xác cho các công cụ sau. Dữ liệu vào không có thông tin cá nhân; bản demo chạy hoàn toàn trong trình duyệt, không gửi dữ liệu ra ngoài.

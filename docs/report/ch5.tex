@@ -1,0 +1,69 @@
+\chapter{Thiết kế và cài đặt phần mềm}
+
+\section{Kiến trúc tách lớp (yêu cầu R2)}
+LogicSynth gồm ba lớp (Hình~\ref{fig:arch}). \textbf{Thư viện lõi} \code{logicsynth} (Python $\ge3.10$, chỉ dùng thư viện chuẩn) chứa toàn bộ thuật toán. \textbf{Lớp dịch vụ} \code{logicsynth\_api} gồm các hàm thuần \code{dict}$\to$\code{dict} (\code{handlers.py}) và REST API FastAPI mỏng bọc quanh chúng. \textbf{Lớp giao diện} là một trang web duy nhất (\code{web/index.html}, HTML/CSS/JavaScript không cần bước biên dịch). Điểm đặc biệt: vì lõi chỉ dùng thư viện chuẩn, cùng mã Python có thể chạy \emph{trong trình duyệt} qua Pyodide \cite{pyodide} (Python biên dịch sang WebAssembly). Giao diện tự dò: nếu có máy chủ FastAPI thì gọi REST, nếu không thì nạp Pyodide và gọi thẳng \code{handlers.call}. Nhờ vậy bản demo triển khai được dưới dạng trang tĩnh mà không cần máy chủ (yêu cầu R7), và không có hai bản cài đặt thuật toán song song.
+
+\begin{figure}[h]\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|p{3.6cm}|p{4.3cm}|p{5.6cm}|}\hline
+\multicolumn{3}{|c|}{\textbf{Giao diện web} (\code{web/index.html}): nhập liệu, 6 thẻ kết quả, mô phỏng dạng sóng}\\\hline
+\textbf{REST} \code{POST /api/synthesize}, \code{/api/simulate} (FastAPI, \code{app.py}) & \textbf{hoặc Pyodide} trong trình duyệt: \code{handlers.call(name, json)} & \textbf{CLI} \code{python -m logicsynth.cli}\\\hline
+\multicolumn{3}{|c|}{\textbf{Lớp dịch vụ} \code{handlers.py}: kiểm tra dữ liệu vào, điều phối, đóng gói JSON, bắt lỗi (R6)}\\\hline
+\multicolumn{3}{|p{14.1cm}|}{\textbf{Thư viện lõi} \code{logicsynth}: \code{parser} $\to$ \code{boolfunc} $\to$ \code{qm} $\to$ \code{cover} $\to$ \code{minimize} $\to$ \code{netlist} (ánh xạ NAND/NOR) $\to$ \code{verify}, \code{verilog}, \code{schematic}, \code{kmap}; mở rộng: \code{hazard}, \code{waveform}; vào/ra: \code{pla}}\\\hline
+\end{tabular}
+\caption{Kiến trúc ba lớp; mũi tên dữ liệu đi từ trên xuống, kết quả JSON đi ngược lên.}\label{fig:arch}
+\end{figure}
+
+\section{Các mô-đun lõi}
+\begin{table}[h]\centering\small
+\caption{Mô-đun của thư viện lõi (số dòng gồm cả chú thích).}\label{tab:modules}
+\begin{tabularx}{\textwidth}{@{}lrX@{}}\toprule
+\textbf{Mô-đun} & \textbf{Dòng} & \textbf{Trách nhiệm}\\\midrule
+\code{cube.py} & 143 & Hội sơ cấp $(c,v)$, gộp, bao hàm, liệt kê minterm\\
+\code{boolfunc.py} & 182 & Hàm không đầy đủ, nhiều đầu ra; bảng chân lý song song bit\\
+\code{parser.py} & 317 & Phân tích cú pháp đệ quy xuống (Mục~\ref{sec:parser}), tính bảng chân lý\\
+\code{qm.py} & 142 & Thuật toán~\ref{alg:qm}; bản Thuật toán 6.1 làm mốc so sánh; bảng gộp từng bước\\
+\code{cover.py} & 450 & Rút gọn, Petrick, nhánh cận, cận Lagrange, tham lam Chvátal\\
+\code{minimize.py} & 273 & SOP, POS, implicant nguyên tố nhiều đầu ra, chia sẻ cổng\\
+\code{netlist.py} & 465 & DAG cổng, mô phỏng song song bit, ánh xạ NAND/NOR, fan-in, chi phí, mô phỏng trễ\\
+\code{kmap.py}, \code{schematic.py} & 305 & Bìa Karnaugh tới 6 biến, sơ đồ mạch (SVG)\\
+\code{verilog.py}, \code{verify.py} & 171 & Verilog cấu trúc, testbench vét cạn, kiểm chứng tương đương\\
+\code{hazard.py}, \code{waveform.py} & 122 & Hướng mở rộng: hazard tĩnh-1, dạng không chạy đua, dạng sóng\\
+\code{pla.py} & 102 & Đọc/ghi định dạng PLA của Espresso (bộ mạch chuẩn MCNC)\\
+\bottomrule\end{tabularx}\end{table}
+
+\section{Mô hình dữ liệu và các quyết định kỹ thuật}
+\begin{itemize}
+\item \textbf{Mọi tập là số nguyên.} Bảng chân lý $n$ biến là số nguyên $2^n$ bit; cube là cặp số nguyên; mỗi hàng bảng phủ là mặt nạ trên các cột. Python hỗ trợ số nguyên tùy ý, nên phép giao/hợp tập và kiểm chứng toàn bộ bảng chân lý đều là phép toán bit được cài bằng C trong trình thông dịch. Đây là lý do lõi đạt hiệu năng tốt dù viết bằng Python thuần (Mục~\ref{sec:perf}).
+\item \textbf{Biến $x_1$ là bit cao nhất} (giống chỉ số minterm của giáo trình), nhưng mặt nạ bảng chân lý đánh số theo minterm; hàm \code{var\_mask} dựng mặt nạ của biến bằng cách nhân đôi mẫu $0^{2^p}1^{2^p}$, $O(n)$ phép toán.
+\item \textbf{Trọng số từ điển} \eqref{eq:weight} cho phép dùng một bộ giải phủ có trọng số cho mọi mục tiêu: tối thiểu từ tố, nhiều đầu ra, không chạy đua.
+\item \textbf{Mọi kết quả đi qua kiểm chứng vét cạn} trước khi trả về giao diện (\code{verified} trong JSON), độc lập với thuật toán tạo ra nó.
+\item \textbf{Hàm dịch vụ thuần} giúp kiểm thử không cần mạng và cho phép chạy trong Pyodide.
+\end{itemize}
+
+\section{Giao diện lập trình (API)}
+\begin{table}[h]\centering\small
+\caption{Điểm cuối REST; cùng tên hàm dùng cho Pyodide.}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright}p{3.1cm}>{\raggedright}p{4.8cm}X@{}}\toprule
+\textbf{Điểm cuối} & \textbf{Vào} & \textbf{Ra}\\\midrule
+\code{GET /api/health} & — & phiên bản\\
+\code{POST /api/synthesize} & \code{mode} $\in$ \{minterms, maxterms, truth, expr, pla\}, dữ liệu hàm, \code{form}, \code{method}, \code{library}, \code{max\_fanin}, \code{cost}, \code{hazard} & biểu thức tối thiểu, implicant nguyên tố (thiết yếu/được chọn), các dạng tối thiểu tương đương, $LB$/$UB$/gap, bìa Karnaugh SVG, bảng gộp, kết quả nhiều đầu ra, mạch (thống kê, SVG, Verilog, testbench), cờ kiểm chứng\\
+\code{POST /api/simulate} & hàm, giá trị đầu vào, biến cần đảo & dạng sóng (SVG) của mạch tối thiểu và mạch không chạy đua, cờ xung nhiễu\\
+\bottomrule\end{tabularx}\end{table}
+Dữ liệu sai định dạng (số biến không hợp lệ, minterm ngoài miền, bảng chân lý độ dài không phải $2^n$, biểu thức sai cú pháp kèm vị trí lỗi, PLA hỏng) trả về mã 400 với thông báo; kiểm thử mờ (\code{test\_api\_fuzz\_never\_crashes}) gửi hàng trăm yêu cầu ngẫu nhiên và đòi hỏi không bao giờ có lỗi 500 (yêu cầu R6).
+
+\section{Giao diện người dùng}
+Trang web gồm cột nhập liệu (bốn cách nhập, ví dụ có sẵn từ giáo trình, chọn dạng SOP/POS, phương pháp phủ, thư viện cổng, fan-in) và vùng kết quả. Dải tổng kết hiển thị biểu thức tối thiểu, số từ tố so với dạng chuẩn tắc hoàn toàn, số cổng, chi phí transistor, nhãn “tối ưu đã chứng nhận” hoặc “nghiệm khả thi tốt nhất”, và nhãn kiểm chứng trên $2^n$ điểm. Sáu thẻ: \emph{Bìa Karnaugh} (Hình~\ref{fig:kmap}, trái), \emph{Quine–McCluskey} (bảng gộp theo số bit 1, gạch ngang cube đã gộp), \emph{Bảng phủ} (dấu \sym{★} thiết yếu, \sym{✓} được chọn, mọi dạng tối thiểu tương đương, $LB$/$UB$/gap/số nút), \emph{Sơ đồ mạch} (Hình~\ref{fig:kmap}, phải và Hình~\ref{fig:fa}), \emph{Verilog} (mô-đun và testbench, nút sao chép), \emph{Chạy đua} (danh sách hazard, dạng không chạy đua, nút “Đảo $x$” để xem dạng sóng, Hình~\ref{fig:wave}).
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.92\textwidth]{../figures/circuit_fa.pdf}
+\caption{Bộ cộng đầy đủ (hai đầu ra $s$, $c_{\text{out}}$) ánh xạ sang chỉ NAND: 12 cổng, độ sâu 3; mạch được kiểm chứng trên toàn bộ 8 tổ hợp cho cả hai đầu ra.}\label{fig:fa}
+\end{figure}
+
+\section{Triển khai (R7) và tái lập (R4)}
+\begin{itemize}
+\item Chạy một lệnh: \code{uvicorn logicsynth\_api.app:app} rồi mở \code{http://localhost:8000}; hoặc \code{docker build -t logicsynth . \&\& docker run -p 8000:8000 logicsynth}.
+\item Bản demo tĩnh chạy hoàn toàn trong trình duyệt bằng Pyodide (không cần máy chủ, không gửi dữ liệu ra ngoài).
+\item \code{requirements.txt} ghim phiên bản; \code{make bench} chạy lại toàn bộ thực nghiệm với hạt giống cố định \code{SEED = 20261216}; \code{make figures} vẽ lại mọi biểu đồ của báo cáo.
+\item Quy trình CI (\code{.github/workflows/ci.yml}, yêu cầu R9) chạy mypy, kiểm thử kèm ngưỡng độ phủ 85\%, kiểm thử đột biến và \code{lake build} cho tệp Lean; nhánh chính chỉ nhận thay đổi qua pull request có người duyệt.
+\end{itemize}

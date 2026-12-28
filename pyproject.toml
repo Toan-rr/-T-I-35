@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "logicsynth"
+version = "1.0.0"
+description = "Trinh tong hop mach logic to hop - De tai 35, hoc phan Toan roi rac, Truong Dai hoc Viet Nhat"
+requires-python = ">=3.10"
+dependencies = []                       # thu vien loi chi dung thu vien chuan
+
+[project.optional-dependencies]
+api = ["fastapi==0.168.1", "uvicorn==0.54.0"]
+dev = ["pytest==9.1.1", "pytest-cov==7.1.0", "hypothesis==6.177.0", "mypy==2.3.1",
+       "mutmut==3.10.0", "httpx==0.29.0", "matplotlib==3.11.2", "pyeda==0.29.0",
+       "yowasp-yosys"]
+
+[project.scripts]
+logicsynth = "logicsynth.cli:main"
+
+[tool.setuptools]
+packages = ["logicsynth", "logicsynth_api"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -p no:cacheprovider"
+
+[tool.coverage.run]
+branch = true
+source = ["logicsynth"]
+omit = ["logicsynth/cli.py"]
+
+[tool.coverage.report]
+exclude_lines = ["pragma: no cover", "if __name__ == .__main__.:"]
+show_missing = true
+
+[tool.mypy]
+python_version = "3.10"
+files = ["logicsynth", "logicsynth_api"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = true
+
+[tool.mutmut]
+source_paths = ["logicsynth/"]
+do_not_mutate = ["logicsynth/__init__.py", "logicsynth/boolfunc.py", "logicsynth/cube.py",
+                 "logicsynth/parser.py", "logicsynth/qm.py", "logicsynth/minimize.py",
+                 "logicsynth/kmap.py", "logicsynth/netlist.py", "logicsynth/verilog.py",
+                 "logicsynth/schematic.py", "logicsynth/hazard.py", "logicsynth/pla.py",
+                 "logicsynth/verify.py", "logicsynth/waveform.py", "logicsynth/cli.py"]
+also_copy = ["logicsynth_api/", "data/", "tests/"]
+pytest_add_cli_args_test_selection = ["tests/test_core.py", "tests/test_minimize.py"]

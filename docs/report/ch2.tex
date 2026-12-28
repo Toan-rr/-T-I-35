@@ -1,0 +1,56 @@
+\chapter{Cơ sở toán học}
+Chương này nhắc lại các định nghĩa và định lý dùng trong đề tài, giữ ký hiệu của giáo trình \cite{giaotrinh}; định lý kinh điển được trích kèm nguồn và đầy đủ giả thiết.
+
+\section{Hàm Boole và hội sơ cấp}
+\begin{definition}[Hàm Boole không đầy đủ]
+Với $n\ge 1$, một \emph{hàm Boole không đầy đủ} là cặp tập rời nhau $(\ON,\DC)$, $\ON,\DC\subseteq\B^n$; tập $\OFF=\B^n\setminus(\ON\cup\DC)$. Một hàm đầy đủ $g:\B^n\to\B$ \emph{hiện thực} $f$ nếu $g(\sigma)=1$ với $\sigma\in\ON$ và $g(\sigma)=0$ với $\sigma\in\OFF$. Điểm $\sigma\in\B^n$ được đồng nhất với chỉ số minterm $\sum_i\sigma_i2^{n-1-i}$ (biến $x_1$ là bit cao nhất, như Ví dụ 6.4).
+\end{definition}
+
+\begin{definition}[Hội sơ cấp, cube]
+Với $\sigma\in\B$, $x^\sigma=x$ nếu $\sigma=1$, $x^\sigma=\bar x$ nếu $\sigma=0$ (Định nghĩa 6.4). Hội sơ cấp $K=\bigwedge_{i\in C}x_i^{v_i}$ xác định bởi tập chỉ số $C\subseteq\{1,\dots,n\}$ và giá trị $v\in\B^C$; $\lit(K)=|C|$ là số từ tố. Tập điểm $K=1$ là \emph{cube} $\{\sigma: \sigma_i=v_i\ \forall i\in C\}$ gồm $2^{n-|C|}$ điểm. Ta viết cube bằng xâu trên $\{0,1,-\}$, ví dụ $1\text{-}1$ là $x z$.
+\end{definition}
+
+\begin{definition}[Implicant, implicant nguyên tố — Định nghĩa 6.5]
+$K$ là \emph{implicant} của $f$ nếu $K\subseteq\ON\cup\DC$; là \emph{implicant nguyên tố} nếu xóa bất kỳ từ tố nào thì không còn là implicant. Ký hiệu $\PI(f)$ là tập implicant nguyên tố.
+\end{definition}
+
+\begin{definition}[Dạng tối thiểu — Định nghĩa 6.6]
+Dạng tuyển chuẩn tắc (DNF) $D=K_1\vee\dots\vee K_r$ biểu diễn $f$ nếu $\ON\subseteq\bigcup K_j\subseteq\ON\cup\DC$. $D$ là \emph{nghẽn} nếu không bỏ được hội sơ cấp nào; \emph{tối thiểu} nếu có tổng số từ tố $\sum_j\lit(K_j)$ nhỏ nhất. Trong LogicSynth, khi hai dạng có cùng số từ tố, dạng ít hội sơ cấp hơn được ưu tiên (thứ tự từ điển).
+\end{definition}
+
+\begin{theorem}[Khai triển Shannon — Định lý 6.4]
+Mọi hàm Boole $f\not\equiv 0$ biểu diễn duy nhất (sai khác thứ tự) bằng tuyển các minterm tại các điểm $f=1$; và $f=\bar x_1 f(0,x_2,\dots)\vee x_1f(1,x_2,\dots)$.
+\end{theorem}
+
+\begin{theorem}[Định lý 6.5]\label{thm:65}
+Mọi dạng tuyển chuẩn tắc tối thiểu của $f$ chỉ gồm các implicant nguyên tố của $f$.
+\end{theorem}
+Chứng minh trong giáo trình thay một hội sơ cấp không nguyên tố $K_i$ bằng $K_i'$ ít hơn một từ tố, được dạng vẫn biểu diễn $f$ nhưng ít từ tố hơn. Nhóm đã hình thức hóa đầy đủ lập luận này bằng Lean~4 (Mục~\ref{sec:lean}).
+
+\section{Hệ hàm đầy đủ}
+\begin{theorem}[Định lý 6.2 (e), (f)]
+Hệ $\{\uparrow\}$ (chỉ NAND) và hệ $\{\downarrow\}$ (chỉ NOR) là đầy đủ: $\bar x=x\uparrow x$, $x\wedge y=(x\uparrow y)\uparrow(x\uparrow y)$, $x\vee y=(x\uparrow x)\uparrow(y\uparrow y)$, và đối ngẫu cho NOR.
+\end{theorem}
+Theo định lý Post (Định lý 6.3), một hệ là đầy đủ khi và chỉ khi nó không nằm trọn trong lớp nào của $T_0,T_1,S,M,L$; NAND không thuộc lớp nào trong năm lớp (Ví dụ 6.3).
+
+\section{Bìa Karnaugh và mã Gray}
+Bìa Karnaugh xếp $2^n$ ô sao cho hai ô kề nhau (kể cả cuốn vòng) khác đúng một biến; nhãn hàng, cột là mã Gray $g(i)=i\oplus\lfloor i/2\rfloor$ (mục 3.7.2). Nguyên lý gộp là đồng nhất thức
+\begin{equation}\label{eq:merge}
+x\,K\vee\bar x\,K=K,
+\end{equation}
+nên một nhóm $2^k$ ô hợp thành hình chữ nhật (có cuốn vòng) là một hội sơ cấp có $n-k$ từ tố. Bìa 5 và 6 biến được vẽ thành 2 hoặc 4 bìa 4 biến xếp theo mã Gray của các biến đầu.
+
+\section{Bài toán phủ tập hợp}
+\begin{definition}
+Cho tập phần tử $U$ (cột), họ tập $S_1,\dots,S_R\subseteq U$ (hàng) với chi phí $w_r>0$. Tìm $X\subseteq\{1..R\}$ với $\bigcup_{r\in X}S_r=U$ và $\sum_{r\in X}w_r$ nhỏ nhất.
+\end{definition}
+Phiên bản quyết định là NP-đầy đủ \cite{karp1972}. Thuật toán tham lam chọn hàng có $w_r/|S_r\cap U'|$ nhỏ nhất ($U'$: cột chưa phủ) đạt tỷ số $H(d)=\sum_{i=1}^d 1/i\le 1+\ln d$, với $d=\max_r|S_r|$ \cite{chvatal1979}; không thuật toán đa thức nào đạt tỷ số $(1-\varepsilon)\ln|U|$ trừ khi P = NP \cite{dinur2014}. Giai đoạn 2 của Quine–McCluskey chính là bài toán này với $U=\ON$ và hàng là implicant nguyên tố; Gimpel \cite{gimpel1965} chỉ ra mọi bảng phủ đều là bảng implicant nguyên tố của một hàm Boole nào đó, nên giai đoạn 2 khó như bài toán phủ tổng quát.
+
+\section{Hiện tượng chạy đua tĩnh}
+\begin{definition}
+Mạch hiện thực $f$ có \emph{hazard tĩnh-1} ứng với cặp điểm $a,b\in\ON$ khác nhau đúng ở biến $x$ nếu tồn tại một gán trễ hữu hạn cho các cổng làm đầu ra tạm thời bằng 0 khi đầu vào chuyển từ $a$ sang $b$ \cite{eichelberger1965,mccluskey1986}.
+\end{definition}
+\begin{theorem}[Eichelberger 1965]\label{thm:hazard}
+Mạch AND–OR hai mức hiện thực dạng $D=\bigvee K_j$ không có hazard tĩnh-1 cho cặp $(a,b)$ như trên khi và chỉ khi tồn tại $K_j$ chứa cả $a$ và $b$.
+\end{theorem}
+Chứng minh được trình bày ở Mục~\ref{sec:hazardproof}.

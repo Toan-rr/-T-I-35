@@ -1,0 +1,64 @@
+\chapter{Mô hình hóa}
+
+\section{Phát biểu hình thức (yêu cầu M1)}
+\paragraph{Dữ liệu vào.} Số biến $n\in\{1,\dots,16\}$, tên biến $x_1,\dots,x_n$; $m\ge1$ hàm đầu ra $f_j=(\ON_j,\DC_j)$, $j=1..m$; dạng cần tìm $\Phi\in\{\text{SOP},\text{POS}\}$; thư viện cổng $\mathcal L\in\{\text{AON},\text{NAND},\text{NOR}\}$ với fan-in tối đa $k_{\max}$ (tùy chọn) và bảng chi phí $c:\text{loại cổng}\to\mathbb R_{\ge0}^2$, $c(t)=(\alpha_t,\beta_t)$: cổng loại $t$ có $q$ đầu vào tốn $\alpha_t+\beta_t q$.
+
+\paragraph{Bài toán P1 — tối thiểu hóa hai mức một đầu ra.} Với $P=\PI(f)$ và trọng số
+\begin{equation}\label{eq:weight}
+w(K)=W\cdot\lit(K)+1,\qquad W=|P|+1,
+\end{equation}
+biến quyết định $y_K\in\B$ ($K\in P$):
+\begin{align}
+\min\ & \textstyle\sum_{K\in P} w(K)\,y_K \label{eq:obj}\\
+\text{s.t.}\ & \textstyle\sum_{K\in P,\ K\ni\sigma} y_K\ \ge 1 \qquad \forall\sigma\in\ON. \label{eq:cov}
+\end{align}
+Nghiệm $D^\ast=\bigvee_{y_K=1}K$. Vì số hội sơ cấp được chọn không vượt $|P|<W$, thứ tự theo \eqref{eq:obj} trùng thứ tự từ điển (số từ tố, số hội sơ cấp) — Bổ đề~\ref{lem:lex}. Dạng POS của $f$ là $\overline{D^\ast(\bar f)}$ với $\bar f=(\OFF,\DC)$ (Hệ quả~\ref{cor:pos}).
+
+\paragraph{Bài toán P2 — nhiều đầu ra có chia sẻ.} Nhãn của cube $K$ là $T(K)=\{j: K\subseteq\ON_j\cup\DC_j\}$. $K$ là \emph{implicant nguyên tố nhiều đầu ra} (MO-prime) nếu $T(K)\neq\varnothing$ và không có cube $K'\supsetneq K$ với $T(K')\supseteq T(K)$. Với tập MO-prime $P_m$, biến $y_K$:
+\begin{equation}\label{eq:multi}
+\min \textstyle\sum_{K\in P_m}(\lit(K)+1)\,y_K\quad\text{s.t.}\quad \sum_{K\ni\sigma,\ j\in T(K)} y_K\ge1\quad\forall j,\ \forall\sigma\in\ON_j.
+\end{equation}
+Mỗi đầu ra $j$ sau đó chọn tập nhỏ nhất trong các cổng AND đã chọn có $j\in T(K)$ để phủ $\ON_j$ (bài toán phủ thứ cấp, chi phí 1 mỗi kết nối).
+
+\paragraph{Bài toán P3 — ánh xạ công nghệ.} Một \emph{mạch} là DAG $N=(V,E)$, $V=X\cup G$, mỗi $g\in G$ có loại $t(g)$ và danh sách đầu vào; hàm của tín hiệu $s$ là $\llbracket s\rrbracket:\B^n\to\B$ định nghĩa đệ quy theo thứ tự tô pô. Ánh xạ $\mu_{\mathcal L}$ biến mạch AON thành mạch chỉ dùng cổng của $\mathcal L$, thỏa ràng buộc $\llbracket\mu(N)\rrbracket_o=\llbracket N\rrbracket_o$ với mọi đầu ra $o$, fan-in $\le k_{\max}$, và cực tiểu cục bộ chi phí $\sum_g\alpha_{t(g)}+\beta_{t(g)}\cdot\mathrm{fanin}(g)$ bằng khử cặp đảo và băm cấu trúc.
+
+\paragraph{Bài toán P4 — dạng không chạy đua (mở rộng).} Gọi $A=\{\{a,b\}: a,b\in\ON,\ a\oplus b=e_i\}$ là các cặp kề nhau trong $\ON$. Thay \eqref{eq:cov} bằng: mỗi $\sigma\in\ON$ và mỗi cặp $\{a,b\}\in A$ phải nằm trọn trong một $K$ được chọn. Theo Định lý~\ref{thm:hazard}, nghiệm là dạng SOP tối thiểu không có hazard tĩnh-1.
+
+\section{Ánh xạ đối tượng thực tiễn – đối tượng toán học}
+\begin{table}[h]\centering\small
+\caption{Bảng ánh xạ giữa thực tiễn thiết kế số và mô hình rời rạc.}\label{tab:map}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright}p{4.6cm}X@{}}
+\toprule
+\textbf{Thực tiễn} & \textbf{Đối tượng toán học / cài đặt}\\\midrule
+Tổ hợp đầu vào; dòng bảng chân lý & điểm $\sigma\in\B^n$; số nguyên $0..2^n-1$\\
+Đặc tả “đầu ra không quan tâm” & tập $\DC$ (bit trong mặt nạ \code{dc})\\
+Bảng chân lý một đầu ra & cặp mặt nạ $2^n$ bit (\code{on}, \code{dc})\\
+Cổng AND của mạch hai mức & hội sơ cấp $K$ = cặp số nguyên (\code{care}, \code{value})\\
+Số đầu vào cổng AND & $\lit(K)$\\
+Cổng OR đầu ra & tuyển $\bigvee K_j$ — tập con của $\PI(f)$\\
+“Không thể bỏ nhóm nào trên bìa” & dạng nghẽn\\
+Bảng phủ implicant nguyên tố & ma trận liên thuộc $|P|\times|\ON|$; mỗi hàng là mặt nạ bit\\
+Implicant thiết yếu & hàng duy nhất phủ một cột\\
+Cổng dùng chung giữa các đầu ra & MO-prime $K$ với nhãn $T(K)$\\
+Sơ đồ mạch & DAG có nhãn loại cổng; thứ tự tô pô\\
+Chi phí silicon & tổng $\alpha_t+\beta_t\cdot\mathrm{fanin}$; mặc định số transistor CMOS\\
+Độ trễ lan truyền & độ sâu = đường dài nhất trên DAG\\
+Kiểm tra mạch đúng & so sánh hai mặt nạ $2^n$ bit trên $\ON\cup\OFF$\\
+Xung nhiễu khi một đầu vào đổi & cặp $\{a,b\}\in A$ không nằm trong hội sơ cấp nào\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Ví dụ nhỏ tính tay}\label{sec:handex}
+Xét $f=\sum m(0,1,2,5,6,7)$ (Ví dụ 6.7). Giai đoạn gộp cho sáu implicant nguyên tố $A=\bar x\bar y$ (00-), $B=\bar x\bar z$ (0-0), $C=\bar yz$ (-01), $D=y\bar z$ (-10), $E=xz$ (1-1), $F=xy$ (11-), mỗi cái 2 từ tố nên $w=2W+1=15$. Mỗi cột của bảng phủ có đúng hai dấu × nên không có implicant thiết yếu và không có hàng hay cột trội (bảng \emph{chu trình}). Phương pháp Petrick:
+\[
+\begin{aligned}&(A{+}B)(A{+}C)(B{+}D)(C{+}E)(D{+}F)(E{+}F)\\ &\qquad\xrightarrow{\text{khai triển, }X+XY=X}\ ADE+BCF+ABEF+ACDF+BCDE\end{aligned}
+\]
+Năm tích tối tiểu theo bao hàm; hai tích ít phần tử nhất là $ADE$ và $BCF$, chi phí $3\cdot15=45$, ứng với hai dạng tối thiểu
+$\bar x\bar y\vee y\bar z\vee xz$ và $\bar x\bar z\vee\bar yz\vee xy$ (6 từ tố, so với 18 của DNF hoàn toàn). LogicSynth trả về đúng hai dạng này (kiểm thử \code{test\_textbook\_examples}); Hình~\ref{fig:kmap} là bìa Karnaugh do sản phẩm vẽ cho Ví dụ 6.6.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.42\textwidth]{../figures/kmap_ex66.pdf}\hspace{0.03\textwidth}
+\includegraphics[width=0.53\textwidth]{../figures/circuit_ex66.pdf}
+\caption{Ví dụ 6.6: bìa Karnaugh với ba nhóm của dạng tối thiểu $\bar w\bar y\vee xz\vee xy$ (trái) và mạch NAND–NAND tương ứng (phải), cả hai do LogicSynth sinh tự động.}\label{fig:kmap}
+\end{figure}

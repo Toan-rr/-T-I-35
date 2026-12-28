@@ -1,0 +1,51 @@
+\chapter{Hướng dẫn sử dụng}
+\section{Cài đặt và chạy}
+\begin{lstlisting}[language=bash]
+git clone <dia-chi-kho> logicsynth && cd logicsynth
+python -m venv .venv && source .venv/bin/activate     # Python >= 3.10
+pip install -r requirements.txt
+uvicorn logicsynth_api.app:app --port 8000            # mo http://localhost:8000
+# hoac: docker build -t logicsynth . && docker run -p 8000:8000 logicsynth
+make test      # 85 ca kiem thu       make cov    # do phu nhanh
+make bench     # chay lai thuc nghiem make figures # ve lai bieu do
+cd lean && lake build                                 # kiem tra tep Lean
+\end{lstlisting}
+
+\section{Giao diện dòng lệnh}
+\begin{lstlisting}[language=bash]
+python -m logicsynth.cli -n 4 -m 0,1,4-7,13-15
+#  f = w'y' + xz + xy   [6 tu to, toi uu (da chung nhan), Petrick]
+#  Mach (nand): 6 cong, 13 dau vao, do sau 3, chi phi 26; kiem chung vet can: DUNG
+python -m logicsynth.cli -e "s = a^b^c; co = ab+ac+bc" --single-letter --library nor
+python -m logicsynth.cli --pla data/mcnc/rd53.pla --verilog rd53.v --testbench tb.v
+python -m logicsynth.cli -n 4 -m 1,3,5,7,9 -d 10-15 --form POS
+\end{lstlisting}
+
+\section{Giao diện web}
+\begin{enumerate}
+\item Chọn cách nhập (Minterm, Bảng chân lý, Biểu thức, PLA) hoặc một ví dụ có sẵn. Biểu thức chấp nhận \code{' ! ~ ¬} (phủ định), \code{* \& ·} hoặc viết liền (hội), \code{+ |} (tuyển), \code{\^{} ⊕} (XOR), \code{-> <->}, \code{nand nor ↑ ↓}; nhiều đầu ra viết \code{ten = bieu\_thuc}, mỗi dòng một đầu ra.
+\item Chọn dạng (SOP/POS), phương pháp phủ (Tự động = Petrick nếu lõi nhỏ, ngược lại nhánh cận), thư viện cổng và fan-in tối đa; bấm \emph{Tổng hợp}.
+\item Đọc dải tổng kết; mở các thẻ Bìa Karnaugh, Quine–McCluskey, Bảng phủ, Sơ đồ mạch, Verilog (nút Sao chép), Chạy đua (bật ô “Phân tích chạy đua”, đặt giá trị đầu vào rồi bấm “Đảo $x$”).
+\item Dữ liệu sai được báo lỗi kèm vị trí (ví dụ “can ')' nhung gap het bieu thuc (vi tri 6)”), ứng dụng không dừng.
+\end{enumerate}
+
+\chapter{Bảng phân công}
+\begin{table}[h]\centering\small
+\begin{tabularx}{\textwidth}{@{}lXl@{}}\toprule
+\textbf{Thành viên} & \textbf{Phụ trách (mô hình toán và mã lõi)} & \textbf{Ký xác nhận}\\\midrule
+\dotfill (trưởng nhóm) & Mô hình hóa (Chương 3); \code{qm.py}, \code{cover.py}; chứng minh Mục 4.2–4.3, 4.9 & \\[14pt]
+\dotfill & \code{parser.py}, \code{minimize.py} (POS, nhiều đầu ra); hình thức hóa Lean 4 (Mục 4.8) & \\[14pt]
+\dotfill & \code{netlist.py}, \code{verilog.py}, \code{schematic.py}, \code{hazard.py}; ánh xạ công nghệ và mở rộng & \\[14pt]
+\dotfill & Lớp dịch vụ, giao diện web, CI; kiểm thử và thực nghiệm (Chương 6) & \\[14pt]
+\bottomrule\end{tabularx}\end{table}
+\noindent\emph{Ghi chú: bảng phân công trên là đề xuất; nhóm điều chỉnh theo phần việc thực tế, khớp với lịch sử commit, trước khi ký.}
+
+\chapter{Khai báo sử dụng công cụ trí tuệ nhân tạo}
+Theo mục 1.8 của bộ đề, nhóm khai báo:
+\begin{table}[h]\centering\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}\toprule
+\textbf{Công cụ} & Claude (Anthropic), trợ lý AI tạo sinh.\\
+\textbf{Mục đích} & Hỗ trợ lập trình (lõi thuật toán, kiểm thử, giao diện), soạn thảo chứng minh và báo cáo, viết tệp Lean.\\
+\textbf{Phần chịu ảnh hưởng} & Mã nguồn trong \code{logicsynth/}, \code{logicsynth\_api/}, \code{web/}, \code{tests/}, \code{bench/}, \code{lean/}; nội dung Chương 1–8.\\
+\textbf{Kiểm tra của nhóm} & Mọi số liệu được sinh lại từ mã đã nộp bằng \code{make bench}; mọi chứng minh được thành viên phụ trách đọc lại và trình bày được khi vấn đáp; tệp Lean được kiểm tra bằng \code{lake build}. Nhóm chịu trách nhiệm hoàn toàn về tính đúng của chứng minh, mã và số liệu.\\
+\bottomrule\end{tabularx}\end{table}

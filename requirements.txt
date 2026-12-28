@@ -1,0 +1,15 @@
+# Thu vien loi chi dung thu vien chuan Python (>= 3.10).
+# Lop dich vu
+fastapi==0.168.1
+uvicorn==0.54.0
+httpx==0.29.0
+# Kiem thu va cong cu ky thuat
+pytest==9.1.1
+pytest-cov==7.1.0
+hypothesis==6.177.0
+mypy==2.3.1
+mutmut==3.10.0
+# Thuc nghiem, loi giai doi chung (khong dung trong loi)
+matplotlib==3.11.2
+pyeda==0.29.0
+yowasp-yosys==0.72.0.0.post1310

@@ -1,0 +1,9 @@
+\chapter*{Tóm tắt}
+\addcontentsline{toc}{chapter}{Tóm tắt}
+Báo cáo trình bày \textbf{LogicSynth}, ứng dụng web tổng hợp mạch logic tổ hợp thực hiện Đề tài 35 của học phần Toán rời rạc. Người dùng nhập hàm Boole (một hay nhiều đầu ra, có điều kiện không xác định) bằng minterm, bảng chân lý, biểu thức hoặc tệp PLA; hệ thống tìm dạng tổng các tích hoặc tích các tổng tối thiểu theo số từ tố, ánh xạ sang thư viện chỉ NAND hoặc chỉ NOR, vẽ bìa Karnaugh và sơ đồ mạch, xuất Verilog kèm testbench, và kiểm chứng mọi mạch trên toàn bộ bảng chân lý.
+
+Về toán học, bài toán được mô hình hóa thành bài toán phủ tập hợp có trọng số trên tập implicant nguyên tố. Nhóm chứng minh tính đúng của một biến thể Quine–McCluskey dùng bảng băm bằng bất biến vòng lặp, chứng minh các phép rút gọn bảng phủ, phương pháp Petrick, nhánh cận có cận dưới (tập cột độc lập, Lagrange) và tỷ số $H(d)$ của thuật toán tham lam; chỉ ra hàm có $\Theta(3^n/n)$ implicant nguyên tố, nên giai đoạn liệt kê là mũ không thể tránh. Bốn nhóm định lý được hình thức hóa trong Lean~4, trong đó có Định lý 6.5 của giáo trình (dạng tối thiểu chỉ gồm implicant nguyên tố) và tính đúng của biến đổi AND–OR sang NAND–NAND. Hướng mở rộng: tổng hợp dạng không có hazard tĩnh-1 và mô phỏng xung nhiễu.
+
+Thực nghiệm: toàn bộ $65\,536$ hàm 4 biến được tối thiểu hóa trong 5 giây, 100\% có chứng nhận tối ưu; trên 30 mạch chuẩn MCNC, 29 mạch được chứng nhận tối ưu, số từ tố không lớn hơn Espresso ở cả 30 mạch và nhỏ hơn ở 8 mạch; giai đoạn gộp nhanh hơn cài đặt trong giáo trình tới 154 lần. Bộ kiểm thử 85 ca đạt độ phủ nhánh 98\%.
+
+\medskip\noindent\textbf{Từ khóa:} hàm Boole, implicant nguyên tố, Quine–McCluskey, phương pháp Petrick, phủ tập hợp, nhánh cận, NAND, Verilog, Lean 4.

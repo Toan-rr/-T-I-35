@@ -1,0 +1,159 @@
+\chapter{Kiểm thử và thực nghiệm}
+
+\section{Chiến lược kiểm thử (yêu cầu R3)}
+Bộ kiểm thử gồm 85 ca (pytest, Hypothesis \cite{maciver2019} với hạt giống cố định), chạy trong khoảng 20 giây. Độ phủ nhánh của thư viện lõi là \textbf{98\%} (1894 câu lệnh, 812 nhánh; ngưỡng yêu cầu 85\%); \code{mypy} không báo lỗi trên 19 tệp.
+\begin{table}[h]\centering\small
+\caption{Các lớp kiểm thử và lời giải đối chứng.}\label{tab:tests}
+\begin{tabularx}{\textwidth}{@{}lX@{}}\toprule
+\textbf{Lớp} & \textbf{Nội dung}\\\midrule
+Đơn vị & Cube, hàm Boole, bộ phân tích cú pháp (vị trí lỗi), bìa Karnaugh, PLA, Verilog, API, các ví dụ 6.5–6.7 và số BCD lẻ của giáo trình.\\
+Đối chứng vét cạn & \code{tests/oracles.py} cài lại các định nghĩa toán học \emph{độc lập} với lõi: liệt kê $3^n$ cube để tìm implicant nguyên tố; quy hoạch động trên \emph{mọi} implicant (không chỉ nguyên tố, nên không dựa vào Định lý 6.5) để tìm DNF tối thiểu; duyệt mọi tập con hàng cho bài toán phủ. QM được so trên \emph{toàn bộ} $3^8=6561$ hàm 3 biến không đầy đủ.\\
+Đối chứng ngoài & yosys chứng minh tương đương (miter + SAT) giữa Verilog sinh ra và mô hình bảng; Espresso (qua pyeda) trên mạch MCNC.\\
+Thuộc tính & Mỗi bất biến đã chứng minh ở Chương 4 có một kiểm thử Hypothesis (Bảng~\ref{tab:props}).\\
+Mờ & 120 yêu cầu JSON ngẫu nhiên tới API: không bao giờ trả lỗi 500.\\
+Đột biến & mutmut trên \code{cover.py} (Mục~\ref{sec:mut}).\\
+\bottomrule\end{tabularx}\end{table}
+
+\begin{table}[h]\centering\small
+\caption{Bất biến đã chứng minh (M2) và kiểm thử thuộc tính tương ứng.}\label{tab:props}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright}p{5.3cm}X@{}}\toprule
+\textbf{Mệnh đề} & \textbf{Kiểm thử (Hypothesis)}\\\midrule
+Đồng nhất thức gộp \eqref{eq:merge} & \code{test\_merge\_lemma}\\
+Bất biến vòng lặp, Định lý~\ref{thm:qm} & \code{test\_qm\_level\_invariant}: cột $k$ = mọi implicant có $n-k$ từ tố\\
+Bản băm = bản giáo trình & \code{test\_qm\_fast\_equals\_naive} ($n\le6$)\\
+Mệnh đề~\ref{prop:lower} & \code{test\_qm\_lower\_bound\_family} ($n=3,6,9$)\\
+Bổ đề~\ref{lem:reduce} & \code{test\_reduction\_preserves\_optimum}\\
+Bổ đề~\ref{lem:petrick} & \code{test\_petrick\_all\_alternatives\_optimal}\\
+Định lý~\ref{thm:bnb}, Bổ đề~\ref{lem:lb} & \code{test\_branch\_and\_bound\_is\_optimal}, \code{test\_branch\_and\_bound\_limits\_report\_bounds}\\
+Cận Lagrange $\le$ OPT & \code{test\_lagrangian\_bound\_is\_valid}\\
+Định lý~\ref{thm:chvatal} & \code{test\_greedy\_chvatal\_bound}\\
+Định lý 6.5, Bổ đề~\ref{lem:lex} & \code{test\_sop\_correct\_prime\_irredundant}, \code{test\_sop\_is\_minimum} (so với quy hoạch động)\\
+Hệ quả~\ref{cor:pos} & \code{test\_pos\_correct\_and\_minimum}\\
+Mệnh đề~\ref{prop:mo} & \code{test\_multi\_output\_primes\_definition}, \code{test\_multi\_output\_minimize}\\
+Định lý~\ref{thm:map} & \code{test\_mapping\_preserves\_function} (SOP/POS × AON/NAND/NOR × fan-in)\\
+Định lý~\ref{thm:hazard} & \code{test\_hazard\_free\_cover\_has\_no\_static1\_hazard}, \code{test\_glitch\_only\_if\_static\_hazard}\\
+Mệnh đề~\ref{prop:ll1} & \code{test\_printed\_tree\_reparses\_identically}, \code{test\_bit\_parallel\_evaluation}\\
+\bottomrule\end{tabularx}\end{table}
+
+\subsection{Kiểm thử đột biến}\label{sec:mut}
+\input{mutation}
+
+\section{Thiết kế thực nghiệm}
+\textbf{Cấu hình máy:} Intel Xeon 2,10 GHz, 2 lõi, Linux 6.18, Python 3.13.18, chạy đơn luồng. Mọi số liệu sinh bởi \code{bench/run\_experiments.py} với \code{SEED = 20261216}; thời gian là trung vị kèm khoảng tứ phân vị (IQR) của 7 lần ($n\le10$) hoặc 3 lần lặp. Câu hỏi thực nghiệm: (Q1) sản phẩm có đúng và tối ưu trên mọi hàm nhỏ không? (Q2) chất lượng so với Espresso trên mạch chuẩn? (Q3) thời gian tăng thế nào theo $n$, và vòng tối ưu hiệu năng mang lại gì? (Q4) khi không chứng nhận được, khoảng cách tới tối ưu là bao nhiêu? (Q5) chi phí của tính không chạy đua?
+
+\section{Q1 — Kiểm chứng vét cạn (N1)}
+\textbf{Mọi hàm 4 biến.} Toàn bộ $2^{16}=65\,536$ hàm 4 biến đầy đủ được tối thiểu hóa trong 5,0 giây: 0 kết quả sai (kiểm chứng trên cả 16 điểm), \textbf{100\% được chứng nhận tối ưu}; trên mẫu ngẫu nhiên 3000 hàm, số (từ tố, hội sơ cấp) trùng hoàn toàn với quy hoạch động vét cạn. Hàm cần nhiều từ tố nhất là hàm chẵn lẻ (32 từ tố, 8 minterm không gộp được); phân bố ở Hình~\ref{fig:all4}.
+
+\textbf{Mạch chuẩn MCNC.} 30 mạch (4–10 đầu vào, 1–28 đầu ra, bộ MCNC \cite{yang1991}, tệp PLA từ kho espresso-logic, giấy phép MIT): mọi mạch AON, NAND và NOR đều được kiểm chứng đúng trên toàn bộ bảng chân lý — tổng cộng $144\,816$ cặp (điểm, đầu ra) cho mỗi thư viện. Độc lập với bộ mô phỏng của nhóm, yosys \cite{yosys} chứng minh tương đương (miter + SAT) cho mã Verilog NAND của 11 mạch (xor5, rd53, squar5, con1, rd73, inc, 5xp1, misex1, f51m, clip, sao2), mỗi mạch dưới 2 giây.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.48\textwidth]{../figures/all4_hist.pdf}\hfill
+\includegraphics[width=0.48\textwidth]{../figures/greedy_ratio.pdf}
+\caption{Trái: số từ tố của dạng tối thiểu trên toàn bộ $65\,536$ hàm 4 biến. Phải: tỷ số tham lam/tối ưu trên 125 hàm ngẫu nhiên đã chứng nhận tối ưu ($n=5..10$).}\label{fig:all4}
+\end{figure}
+
+\section{Q2 — So sánh với Espresso (N2)}\label{sec:exp-mcnc}
+Espresso \cite{brayton1984} là heuristic công nghiệp; nhóm gọi nó qua pyeda \cite{pyeda} chỉ để đối chứng. So sánh \emph{một đầu ra} (cùng mục tiêu số từ tố, Espresso chạy riêng từng đầu ra): LogicSynth chứng nhận tối ưu 29/30 mạch; \textbf{không mạch nào kém Espresso}, bằng ở 22 mạch và \textbf{tốt hơn ở 8 mạch} (Bảng~\ref{tab:mcnc}, Hình~\ref{fig:mcnc}). Với 9sym (nhánh cận dừng ở 20 giây), LogicSynth đạt 510 từ tố với cận dưới 504 (gap 1,2\%) trong khi Espresso cho 522. So sánh \emph{nhiều đầu ra} (số cổng AND dùng chung): bằng Espresso ở 22 mạch, ít hơn ở 6, nhiều hơn một cổng ở 2 (5xp1, apla); tổng số từ tố của các cổng dùng chung không lớn hơn Espresso ở cả 30 mạch (nhỏ hơn ở 16). Đổi lại, Espresso nhanh hơn: trên mạch lớn nhất (apla) 0,06 s so với 1,1 s.
+
+\begin{table}[h]\centering\footnotesize
+\caption{Mạch MCNC: số từ tố (một đầu ra), số cổng AND / từ tố khi chia sẻ (nhiều đầu ra), chi phí transistor sau ánh xạ. LB: cận dưới đã chứng minh; in đậm: tốt hơn Espresso.}\label{tab:mcnc}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrr|rrr|rr|rrr@{}}\toprule
+& & & \multicolumn{3}{c|}{\textbf{Từ tố, một đầu ra}} & \multicolumn{2}{c|}{\textbf{Nhiều đầu ra}} & \multicolumn{3}{c}{\textbf{Transistor}}\\
+\textbf{Mạch} & $n$ & $m$ & LS & LB & ESP & LS & ESP & AON & NAND & NOR\\\midrule
+xor5 & 5 & 1 & 80 & 80 & 80 & 16/80 & 16/80 & 236 & 212 & 216\\
+rd53 & 5 & 3 & 140 & 140 & 140 & 31/140 & 31/140 & 420 & 362 & 374\\
+squar5 & 5 & 8 & 98 & 98 & 98 & 25/85 & 25/87 & 334 & 276 & 300\\
+bw & 5 & 28 & 342 & 342 & 342 & 22/100 & 22/102 & 778 & 632 & 728\\
+con1 & 7 & 2 & 23 & 23 & 23 & 9/23 & 9/23 & 98 & 88 & 96\\
+rd73 & 7 & 3 & 840 & 840 & 840 & 127/756 & 127/756 & 2264 & 1990 & 2002\\
+inc & 7 & 9 & 180 & 180 & 180 & \textbf{29}/133 & 30/133 & 526 & 448 & 476\\
+5xp1 & 7 & 10 & 293 & 293 & 293 & 65/260 & 64/288 & 868 & 726 & 762\\
+misex1 & 8 & 7 & 122 & 122 & 122 & 12/51 & 12/51 & 280 & 244 & 268\\
+dist & 8 & 5 & \textbf{829} & 829 & 835 & 121/694 & 121/707 & 2284 & 1990 & 2010\\
+f51m & 8 & 8 & \textbf{319} & 319 & 320 & \textbf{76}/319 & 77/324 & 966 & 818 & 846\\
+rd84 & 8 & 4 & 1970 & 1970 & 1970 & 255/1774 & 255/1774 & 5092 & 4540 & 4548\\
+clip & 9 & 5 & \textbf{749} & 749 & 751 & 117/612 & 117/614 & 2106 & 1820 & 1840\\
+9sym & 9 & 1 & \textbf{510} & 504 & 522 & \textbf{85}/510 & 88/528 & 1380 & 1226 & 1230\\
+sao2 & 10 & 4 & 480 & 480 & 480 & 58/420 & 58/422 & 1280 & 1146 & 1158\\
+max46 & 9 & 1 & 395 & 395 & 395 & 46/395 & 46/395 & 994 & 918 & 922\\
+dc1 & 4 & 7 & 71 & 71 & 71 & 9/27 & 9/27 & 178 & 144 & 172\\
+dekoder & 4 & 7 & 42 & 42 & 42 & 9/18 & 9/18 & 126 & 104 & 128\\
+wim & 4 & 7 & 36 & 36 & 36 & 9/18 & 9/18 & 118 & 98 & 122\\
+p82 & 5 & 14 & 171 & 171 & 171 & 21/93 & 21/93 & 462 & 398 & 422\\
+sqn & 7 & 3 & 201 & 201 & 201 & 38/182 & 38/184 & 574 & 500 & 512\\
+m1 & 6 & 12 & 147 & 147 & 147 & 20/94 & 20/96 & 412 & 350 & 378\\
+sqr6 & 6 & 12 & 221 & 221 & 221 & \textbf{48}/191 & 49/197 & 696 & 580 & 612\\
+mlp4 & 8 & 8 & \textbf{790} & 790 & 792 & \textbf{124}/718 & 127/747 & 2180 & 1900 & 1924\\
+max128 & 7 & 24 & \textbf{795} & 795 & 801 & \textbf{79}/444 & 80/450 & 2202 & 1850 & 1918\\
+newtag & 8 & 1 & 18 & 18 & 18 & 8/18 & 8/18 & 68 & 70 & 58\\
+newill & 8 & 1 & 41 & 41 & 41 & 8/41 & 8/41 & 122 & 120 & 128\\
+root & 8 & 5 & \textbf{346} & 346 & 348 & 57/293 & 57/298 & 994 & 860 & 880\\
+alu2 & 10 & 8 & 279 & 279 & 279 & 68/268 & 68/269 & 862 & 732 & 764\\
+apla & 10 & 12 & \textbf{199} & 199 & 225 & 26/156 & 25/163 & 616 & 530 & 562\\
+\bottomrule\end{tabular}\end{table}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.95\textwidth]{../figures/mcnc.pdf}
+\caption{Tổng số từ tố trên 30 mạch MCNC (thang log): LogicSynth (tối thiểu từng đầu ra, có chứng nhận) và Espresso.}\label{fig:mcnc}
+\end{figure}
+\textbf{Ánh xạ công nghệ.} Theo mô hình transistor, mạch NAND–NAND rẻ hơn AND–OR–NOT ở 29/30 mạch (tới 19\%, vì AND, OR cần thêm tầng đảo) với cùng độ sâu 3. Mạch chỉ NOR dựng từ dạng SOP phải thêm bộ đảo ở các đầu vào tầng OR nên thường đắt hơn NAND và có 3 mạch (dekoder, wim, newill) đắt hơn cả AON; ngược lại với newtag, NOR là rẻ nhất. Điều này đúng với nhận xét đối ngẫu: SOP hợp với NAND, POS hợp với NOR. Khi đưa thẳng mô hình bảng của các mạch này qua luồng mặc định \code{synth; abc -g NAND} của yosys (không có bước tối thiểu hai mức), số cổng NAND lớn hơn mạch của LogicSynth 1,1–10,3 lần, cho thấy giá trị của bước tối thiểu hóa trước ánh xạ; đây không phải so sánh với tối ưu nhiều mức tốt nhất của ABC.
+
+\section{Q3 — Hiệu năng (R8)}\label{sec:perf}
+\textbf{Điểm nóng.} cProfile trên hàm 9 biến cho thấy bản Thuật toán 6.1 của giáo trình dành 79\% thời gian (tính cả hàm con) trong hàm \code{\_gop} (so hai xâu), được gọi 252\,212 lần — đúng dự đoán $O(|L_k|^2)$ cặp mỗi cột. \textbf{Vòng tối ưu:} đổi cấu trúc dữ liệu sang cube số nguyên và tra bảng băm (Thuật toán~\ref{alg:qm}), giảm số phép thử xuống $O(n|L_k|)$. Bảng~\ref{tab:perf} cho kết quả trước/sau trên cùng hàm ngẫu nhiên mật độ 0,5: tăng tốc từ 1,9 lần ($n=4$) đến \textbf{154 lần} ($n=10$), và tăng theo $n$ như phân tích. Với $n=12$, giai đoạn gộp mất 25 ms cho 2910 implicant nguyên tố (Bảng 6.3 của giáo trình ghi 27,66 s cho cùng cỡ bài toán với cài đặt Thuật toán 6.1). Hình~\ref{fig:scaling} cho thấy thời gian tăng khoảng 2–4 lần khi $n$ tăng 1, cùng nhịp với số implicant nguyên tố, phù hợp phân tích $O(n3^n)$.
+
+\begin{table}[h]\centering\footnotesize\setlength{\tabcolsep}{3.2pt}
+\caption{Giai đoạn gộp: trung vị [Q1; Q3] (ms) trước và sau tối ưu; bài toán phủ với giới hạn 30 s (gap 0: tối ưu đã chứng nhận).}\label{tab:perf}
+\begin{tabular}{@{}rrr|ll|r|rrr@{}}\toprule
+$n$ & minterm & $|\PI|$ & sau (bảng băm) & trước (Thuật toán 6.1) & tăng tốc & UB & LB & gap\\\midrule
+4 & 8 & 5 & 0,0184 [0,0175; 0,0269] & 0,0352 [0,0298; 0,0497] & 1,9 & 11 & 11 & 0\\
+5 & 20 & 12 & 0,0596 [0,0518; 0,204] & 0,234 [0,225; 0,247] & 3,9 & 28 & 28 & 0\\
+6 & 33 & 24 & 0,0975 [0,0974; 0,107] & 0,718 [0,706; 0,771] & 7,4 & 50 & 50 & 0\\
+7 & 61 & 50 & 0,193 [0,18; 0,214] & 2,63 [2,61; 3,54] & 13,6 & 124 & 124 & 0\\
+8 & 126 & 115 & 0,51 [0,485; 0,527] & 16 [15,5; 16,5] & 31,5 & 272 & 272 & 0\\
+9 & 254 & 278 & 1,47 [1,39; 1,64] & 94,7 [94,2; 94,9] & 64,5 & 598 & 596 & 0,3\%\\
+10 & 520 & 587 & 3,68 [3,67; 3,9] & 568 [553; 580] & 154,2 & 1300 & 1291 & 0,7\%\\
+11 & 1048 & 1347 & 14,4 [13; 16,2] & — & — & 2762 & 2587 & 6,8\%\\
+12 & 2049 & 2910 & 25,1 [24,8; 26,4] & — & — & 6214 & 5432 & 14,4\%\\
+13 & 4076 & 6418 & 58,5 [57,9; 80,1] & — & — & 12959 & 11304 & 14,6\%\\
+14 & 8135 & 14093 & 175 [175; 190] & — & — & 27343 & 23258 & 17,6\%\\
+\bottomrule\end{tabular}\end{table}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.95\textwidth]{../figures/scaling.pdf}
+\caption{Trái: thời gian giai đoạn gộp (thang log, vạch lỗi là IQR). Phải: số minterm và số implicant nguyên tố của hàm ngẫu nhiên.}\label{fig:scaling}
+\end{figure}
+
+\section{Q4 — Chất lượng nghiệm khi không chứng nhận được (M4)}
+\begin{table}[h]\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Hàm ngẫu nhiên (mật độ 0,3–0,7, 10\% điểm không xác định), nhánh cận giới hạn 10 s. gap $=(UB-LB)/LB$ theo số từ tố.}\label{tab:m4}
+\begin{tabular}{@{}rrrrrrr@{}}\toprule
+$n$ & số hàm & chứng nhận & $|\PI|$ (t.vị) & gap max & tham lam/tối ưu (TB; max) & thời gian (t.vị)\\\midrule
+5 & 30 & 30 & 12 & 0 & 1,037; 1,214 & $<$1 ms\\
+6 & 30 & 30 & 28 & 0 & 1,050; 1,292 & $<$1 ms\\
+7 & 30 & 30 & 52 & 0 & 1,044; 1,131 & 1 ms\\
+8 & 30 & 28 & 130 & 2,3\% & 1,055; 1,138 & 19 ms\\
+9 & 12 & 6 & 312 & 10,5\% & 1,063; 1,129 & 8,4 s\\
+10 & 12 & 1 & 826 & 19,7\% & 1,040; 1,099 & 10,6 s\\
+\bottomrule\end{tabular}\end{table}
+Hàm ngẫu nhiên là trường hợp khó nhất vì lõi chu trình của bảng phủ lớn. Cận dưới Lagrange ở gốc (Mục~\ref{sec:cover}) thu hẹp đáng kể khoảng cách: trên hàm 10 biến của Bảng~\ref{tab:perf}, cận dưới tăng từ 1221 (chỉ dùng tập cột độc lập) lên 1291 từ tố, gap giảm từ 6,6\% xuống 0,7\%. Tham lam Chvátal kém tối ưu trung bình 4–6\%, xa dưới bảo đảm lý thuyết $H(d)$ (với $d$ cỡ 10–30, $H(d)\approx 2{,}9$–$4{,}0$).
+
+\section{Q5 — Hướng mở rộng: chạy đua}
+Trong 256 hàm 3 biến, 52 hàm có dạng tối thiểu chứa hazard tĩnh-1; dạng không chạy đua tốn thêm trung bình 2,3 từ tố (tối đa 6). Với hàm ngẫu nhiên, dạng tối thiểu có hazard ở 24/40 hàm 4 biến và ở mọi hàm 5–7 biến trong mẫu (40 hàm mỗi cỡ) và dạng không chạy đua tốn gấp 1,23–2,0 lần số từ tố (luôn được chứng nhận tối ưu). Hình~\ref{fig:wave} là mô phỏng trễ đơn vị trên giao diện: khi $x$ đổi $1\to0$ với $y=z=1$, mạch $\bar xz\vee xy$ có xung 0 tại thời điểm 2, mạch $\bar xz\vee xy\vee yz$ giữ ổn định.
+\begin{figure}[h]\centering
+\includegraphics[width=0.45\textwidth]{../figures/wave_min.pdf}\hfill
+\includegraphics[width=0.45\textwidth]{../figures/wave_hf.pdf}
+\caption{Dạng sóng do LogicSynth mô phỏng (mỗi cổng trễ 1 đơn vị). Trái: dạng tối thiểu, xung nhiễu trên $f$. Phải: thêm hội sơ cấp đồng thuận $yz$.}\label{fig:wave}
+\end{figure}
+
+\section{Kiểm chứng tính toán cho cận dưới (M7)}
+\begin{table}[h]\centering\small
+\caption{Số implicant nguyên tố của hàm ngưỡng $T_n$ (Mệnh đề~\ref{prop:lower}) do QM tìm được.}\label{tab:lower}
+\begin{tabular}{@{}rrrrr@{}}\toprule
+$n$ & $|\PI(T_n)|$ (QM) & $n!/((n/3)!)^3$ & $|\PI|/(3^n/n)$ & thời gian\\\midrule
+3 & 6 & 6 & 0,667 & 0,07 ms\\
+6 & 90 & 90 & 0,741 & 0,35 ms\\
+9 & 1\,680 & 1\,680 & 0,768 & 9,8 ms\\
+12 & 34\,650 & 34\,650 & 0,782 & 0,43 s\\
+\bottomrule\end{tabular}\end{table}
+Tỷ số $|\PI|/(3^n/n)$ tăng dần tới giới hạn $3\sqrt3/(2\pi)\approx0{,}827$ đúng như công thức Stirling.

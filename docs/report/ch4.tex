@@ -1,0 +1,201 @@
+\chapter{Thuật toán}
+Mỗi mục gồm mã giả, chứng minh tính đúng (M2) và phân tích độ phức tạp trường hợp xấu nhất (M3). Mục~\ref{sec:hard} trình bày cận dưới và độ khó (M7); Mục~\ref{sec:lean} mô tả phần hình thức hóa Lean~4 (M6).
+
+\section{Bộ phân tích cú pháp}\label{sec:parser}
+Biểu thức được đọc theo văn phạm EBNF sau, độ ưu tiên theo Bảng 1.3 của giáo trình ($\neg$ cao nhất, rồi $\wedge$, rồi $\vee,\oplus$, rồi $\to$, cuối cùng $\leftrightarrow$):
+\[
+\begin{array}{rcl}
+E &\to& I\ \{\ \leftrightarrow I\ \}\qquad I\ \to\ D\ [\ \to I\ ]\qquad D\ \to\ C\ \{\ (\vee\mid\oplus\mid\downarrow)\ C\ \}\\
+C &\to& U\ \{\ [\ \wedge\mid\uparrow\ ]\ U\ \}\qquad U\ \to\ \neg U\ \mid\ P\ \{\ '\ \}\qquad P\ \to\ \mathit{id}\mid 0\mid 1\mid (E)
+\end{array}
+\]
+Phép hội được phép viết liền ($xy'z$). Ở chế độ “biến một chữ cái”, mỗi chữ cái (kèm chữ số theo sau) là một biến, khớp ký hiệu $\bar x\bar yz$ của giáo trình.
+
+\begin{proposition}\label{prop:ll1}
+Văn phạm trên là LL(1), do đó không nhập nhằng; bộ phân tích đệ quy xuống (mỗi ký hiệu không kết thúc một hàm) chạy trong thời gian $O(\ell)$ với $\ell$ là độ dài xâu.
+\end{proposition}
+\begin{proof}
+Chuyển mỗi vòng lặp $\{\dots\}$ thành ký hiệu đuôi có luật rỗng, ví dụ $C\to UC'$, $C'\to(\wedge\mid\uparrow)UC'\mid UC'\mid\varepsilon$. Ta có $\mathrm{FIRST}(U)=\{\mathit{id},0,1,\neg,(\}$, $\mathrm{FOLLOW}(C')=\mathrm{FOLLOW}(C)=\{\vee,\oplus,\downarrow,\to,\leftrightarrow,),\$\}$, rời nhau với $\mathrm{FIRST}(UC')$ và $\{\wedge,\uparrow\}$; tương tự cho $D',E'$, cho đuôi $I\to D(\to I\mid\varepsilon)$ với $\mathrm{FOLLOW}(I)=\{\leftrightarrow,),\$\}$, và cho đuôi hậu tố $'$ của $U$ (ký hiệu $'$ không thuộc $\mathrm{FOLLOW}(U)$). Mọi cặp luật cùng vế trái có tập chọn rời nhau nên văn phạm là LL(1); văn phạm LL(1) không nhập nhằng \cite{aho2006}. Mỗi lời gọi tiêu thụ ít nhất một ký hiệu hoặc trả về ngay sau khi nhìn trước một ký hiệu, nên tổng số bước tuyến tính.
+\end{proof}
+Kiểm thử thuộc tính \code{test\_printed\_tree\_reparses\_identically} sinh cây ngẫu nhiên, in đầy đủ ngoặc rồi đọc lại và đòi hỏi được đúng cây ban đầu. Giá trị biểu thức được tính \emph{song song bit}: biến $x_i$ là số nguyên $2^n$ bit có bit $\sigma$ bằng $\sigma_i$, và $\wedge,\vee,\oplus,\neg$ là phép toán bit trên số nguyên lớn, nên cả bảng chân lý tính trong $O(\ell\cdot 2^n/w)$ phép toán từ máy ($w$ bit một từ).
+
+\section{Giai đoạn 1: implicant nguyên tố}\label{sec:qm}
+Biểu diễn cube bằng cặp số nguyên $(c,v)$: bit $i$ của $c$ bằng 1 khi biến $i$ có mặt, $v\subseteq c$ là giá trị. Hai cube gộp được theo \eqref{eq:merge} khi và chỉ khi cùng $c$ và $v\oplus v'$ là đúng một bit $b\in c$. Thay vì so mọi cặp như Thuật toán 6.1, ta nhóm cube theo $c$ và với mỗi bit $b$ tra bảng băm xem $v\oplus b$ có mặt không.
+
+\begin{algorithm}[h]\caption{Quine–McCluskey dùng bảng băm (\code{qm.prime\_implicants})}\label{alg:qm}
+\begin{algorithmic}[1]
+\Require $n$; mặt nạ $\ON,\DC$
+\Ensure $\PI(f)$
+\State $L_0\gets\{(2^n-1,\sigma):\sigma\in\ON\cup\DC\}$;\ $P\gets\varnothing$;\ $k\gets0$
+\While{$L_k\ne\varnothing$}
+  \State nhóm $L_k$ theo $c$: $H[c]\gets\{v:(c,v)\in L_k\}$ \Comment{bảng băm}
+  \State $L_{k+1}\gets\varnothing$;\ $\mathit{used}\gets\varnothing$
+  \ForAll{$c$, $v\in H[c]$, bit $b\in c$ với $v\wedge b=0$}
+     \If{$v\vee b\in H[c]$}
+        \State $L_{k+1}\gets L_{k+1}\cup\{(c\setminus b,\,v)\}$;\ $\mathit{used}\gets\mathit{used}\cup\{(c,v),(c,v\vee b)\}$
+     \EndIf
+  \EndFor
+  \State $P\gets P\cup(L_k\setminus\mathit{used})$;\ $k\gets k+1$
+\EndWhile
+\State \Return $P$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{theorem}[Tính đúng của Thuật toán~\ref{alg:qm}]\label{thm:qm}
+Gọi $I_k$ là tập mọi implicant của $g=\ON\cup\DC$ có đúng $n-k$ từ tố. Bất biến: ở đầu vòng lặp thứ $k$, $L_k=I_k$ và $P=\{K\in\PI(f):\lit(K)>n-k\}$. Do đó thuật toán dừng sau không quá $n+1$ vòng và trả về đúng $\PI(f)$.
+\end{theorem}
+\begin{proof}
+Quy nạp theo $k$. Với $k=0$: $I_0$ là các minterm của $g$, đúng bằng $L_0$; $P=\varnothing$.
+
+\emph{Bước $k\to k+1$, phần $L_{k+1}\subseteq I_{k+1}$:} phần tử mới là $(c\setminus b,v)$ với $(c,v),(c,v\vee b)\in L_k=I_k$; theo \eqref{eq:merge} cube gộp bằng hợp hai implicant nên vẫn nằm trong $g$, và có $n-k-1$ từ tố. \emph{Phần $I_{k+1}\subseteq L_{k+1}$:} lấy $K=(c',v')\in I_{k+1}$; vì $k+1\ge1$ nên có biến $b\notin c'$. Hai nửa $K_0=(c'\cup b,v')$ và $K_1=(c'\cup b,v'\vee b)$ là tập con của $K$ nên là implicant, có $n-k$ từ tố, tức thuộc $I_k=L_k$ và cùng nhóm $H[c'\cup b]$; khi duyệt $v=v'$ và bit $b$, thuật toán thêm $K$ vào $L_{k+1}$.
+
+\emph{Phần $P$:} $K\in I_k$ không nguyên tố $\iff$ xóa được một từ tố $x_b$ mà vẫn là implicant $\iff$ cube $K\cup K^{\oplus b}$ thuộc $I_{k+1}$, với $K^{\oplus b}$ là cube đối xứng qua $b$ $\iff$ $K^{\oplus b}\in I_k=L_k$ (vì $K^{\oplus b}\subseteq K\cup K^{\oplus b}\subseteq g$, và ngược lại) $\iff$ $K$ được đánh dấu \emph{used}. Vậy $L_k\setminus\mathit{used}$ đúng là các implicant nguyên tố có $n-k$ từ tố. Khi $k=n+1$, $I_{n+1}=\varnothing$ nên vòng lặp dừng và $P=\PI(f)$.
+\end{proof}
+
+\paragraph{Độ phức tạp.} $|I_k|\le\binom nk 2^{n-k}$ nên $\sum_k|L_k|\le 3^n$. Mỗi cube được xét với tối đa $n$ bit, mỗi lần một phép tra bảng băm $O(1)$ kỳ vọng: thời gian $O(n\,3^n)$ kỳ vọng, bộ nhớ $O(\max_k|L_k|)\le O(3^n/\sqrt n)$. Thuật toán 6.1 của giáo trình so mọi cặp trong cùng cột: $O\big(\sum_k|L_k|^2\,n\big)$, tức $O(n\,9^n)$ trong trường hợp xấu nhất. Mục~\ref{sec:perf} đo được hệ số tăng tốc thực tế. Theo Mệnh đề~\ref{prop:lower}, kích thước đầu ra có thể là $\Theta(3^n/n)$, nên Thuật toán~\ref{alg:qm} chỉ kém cận dưới hiển nhiên “phải in ra đầu ra” một thừa số $O(n^2)$.
+
+\section{Giai đoạn 2: bài toán phủ}\label{sec:cover}
+Bảng phủ lưu mỗi hàng $r$ là mặt nạ bit $S_r$ trên các cột chưa phủ; phép giao/hợp tập là một phép toán bit.
+
+\subsection{Rút gọn bảng}
+\begin{lemma}[Rút gọn bảo toàn tối ưu]\label{lem:reduce}
+Ba phép sau không làm thay đổi giá trị tối ưu của bài toán phủ: (a) chọn hàng $r$ là hàng duy nhất phủ một cột (\emph{thiết yếu}); (b) xóa cột $b$ nếu có cột $a\ne b$ với $\mathrm{rows}(a)\subseteq\mathrm{rows}(b)$ (\emph{cột trội}); (c) xóa hàng $r$ nếu có hàng $s\ne r$ với $S_r\subseteq S_s$ và $w_s\le w_r$ (\emph{hàng bị trội}).
+\end{lemma}
+\begin{proof}
+(a) Mọi nghiệm khả thi đều chứa $r$. (b) Mọi tập hàng phủ $a$ chứa một hàng trong $\mathrm{rows}(a)\subseteq\mathrm{rows}(b)$ nên cũng phủ $b$: tập nghiệm khả thi không đổi. (c) Lập luận trao đổi: nếu $X$ tối ưu chứa $r$, thì $X'=X\setminus\{r\}\cup\{s\}$ vẫn phủ (vì $S_r\subseteq S_s$) và $w(X')\le w(X)$, nên tồn tại nghiệm tối ưu không chứa $r$.
+\end{proof}
+Các phép được lặp tới điểm bất động; mỗi vòng tốn $O(R\cdot C + C^2 + R^2)$ phép toán trên mặt nạ.
+
+\subsection{Phương pháp Petrick}
+\begin{lemma}\label{lem:petrick}
+Xem mỗi hàng là một biến mệnh đề. Hàm đơn điệu $P=\prod_{\text{cột }c}\sum_{r\ni c}r$ nhận giá trị 1 tại tập $X$ khi và chỉ khi $X$ là một phủ; khai triển $P$ thành tổng các tích rồi áp dụng luật hấp thụ $X+XY=X$ cho đúng các phủ tối tiểu theo bao hàm; vì $w>0$, mọi phủ có chi phí nhỏ nhất nằm trong số đó.
+\end{lemma}
+\begin{proof}
+$P(X)=1$ khi và chỉ khi mỗi tổng có một biến thuộc $X$, tức mỗi cột được phủ. Khai triển cho một DNF đơn điệu của $P$; sau hấp thụ, các tích còn lại là implicant nguyên tố của hàm đơn điệu $P$, chính là các tập tối tiểu thỏa $P$. Một phủ chi phí nhỏ nhất $X^\ast$ phải tối tiểu (bỏ phần tử thừa làm giảm chi phí ngặt), nên xuất hiện trong danh sách.
+\end{proof}
+LogicSynth chạy Petrick trên lõi sau khi chọn hàng thiết yếu, lưu mỗi tích là một mặt nạ bit, hấp thụ sau mỗi phép nhân; nếu lõi có hơn 24 hàng hoặc số tích vượt $2\cdot10^4$, chế độ tự động chuyển sang nhánh cận. Ưu điểm của Petrick là liệt kê \emph{mọi} dạng tối thiểu (giao diện hiển thị các phương án tương đương).
+
+\subsection{Nhánh cận có chứng nhận}
+\begin{algorithm}[h]\caption{Nhánh cận cho bài toán phủ (\code{cover.branch\_and\_bound})}\label{alg:bnb}
+\begin{algorithmic}[1]
+\Procedure{Search}{$A$ hàng còn dùng, $U$ cột chưa phủ, $X$ đã chọn}
+  \State rút gọn $(A,U,X)$ theo Bổ đề~\ref{lem:reduce}; \textbf{if} vô nghiệm \textbf{return}
+  \If{$U=\varnothing$} cập nhật $UB$, nghiệm tốt nhất; \textbf{return}\EndIf
+  \If{$w(X)+\mathrm{LB}(A,U)\ge UB$} \textbf{return} \Comment{cắt tỉa}\EndIf
+  \State chọn cột $c\in U$ có ít hàng phủ nhất; xếp các hàng phủ $c$ là $r_1,r_2,\dots$
+  \For{$i=1,2,\dots$}\ \Call{Search}{$A\setminus\{r_1..r_i\}$, $U\setminus S_{r_i}$, $X\cup\{r_i\}$}\EndFor
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+\begin{lemma}[Cận dưới tập cột độc lập]\label{lem:lb}
+Nếu các cột $c_1,\dots,c_t\in U$ đôi một không có hàng chung, thì mọi phủ của $U$ có chi phí $\ge\sum_{i=1}^t\min_{r\ni c_i}w_r$.
+\end{lemma}
+\begin{proof}
+Mỗi $c_i$ cần một hàng chứa nó; các hàng này đôi một khác nhau vì không hàng nào chứa hai cột $c_i,c_j$.
+\end{proof}
+\begin{theorem}\label{thm:bnb}
+Nếu Thuật toán~\ref{alg:bnb} chạy hết (không chạm giới hạn), nghiệm trả về là tối ưu. Nếu dừng sớm, giá trị $LB=\max\big(LB_{\text{gốc}},\min(UB,\min_{\text{nút mở}}LB_{\text{nút}})\big)$ là cận dưới hợp lệ của giá trị tối ưu.
+\end{theorem}
+\begin{proof}
+\emph{Đầy đủ của phép phân nhánh:} mọi phủ của $U$ chứa ít nhất một hàng phủ $c$; gọi $r_i$ là hàng có chỉ số nhỏ nhất trong thứ tự $r_1,r_2,\dots$ thuộc phủ đó, thì phủ ấy thuộc đúng nhánh $i$ (chứa $r_i$, không chứa $r_1..r_{i-1}$). Các nhánh rời nhau và hợp lại bằng toàn bộ không gian. Phép rút gọn giữ tối ưu (Bổ đề~\ref{lem:reduce}); cắt tỉa chỉ bỏ nhánh mà theo Bổ đề~\ref{lem:lb} không thể tốt hơn $UB$. Khi dừng sớm, mỗi nghiệm tối ưu nằm trong một nút đã duyệt xong (khi đó $UB$ đã $\le$ giá trị của nó) hoặc trong một nút mở có cận $LB_{\text{nút}}$; lấy min cho cận hợp lệ.
+\end{proof}
+\paragraph{Cận Lagrange ở gốc.} Nới lỏng ràng buộc phủ với nhân tử $u_c\ge0$ cho
+\[L(u)=\sum_{c\in U}u_c+\sum_r\min\Big(0,\ w_r-\sum_{c\in S_r}u_c\Big)\ \le\ \mathrm{OPT}\qquad\forall u\ge0,\]
+vì với mọi phủ $X$ (mỗi cột được phủ ít nhất một lần nên số hạng trong ngoặc không âm):
+\[w(X)\ \ge\ w(X)-\sum_c u_c\big(|\{r\in X: c\in S_r\}|-1\big)=\sum_cu_c+\sum_{r\in X}\Big(w_r-\sum_{c\in S_r}u_c\Big)\ \ge\ L(u)\]
+\cite{fisher1981}. LogicSynth tối đa hóa $L(u)$ bằng phương pháp dưới gradient (300 vòng, bước $\lambda(UB-L)/\|g\|^2$), làm tròn lên khi chi phí nguyên, và \emph{cố định theo chi phí rút gọn}: nếu $L(u)+\max(0,\bar w_r)$ vượt giá trị của mọi nghiệm tốt hơn $UB$ thì bỏ hàng $r$. Cận này đắt nên chỉ tính ở gốc; ở các nút dùng $\max$ của Bổ đề~\ref{lem:lb} và một nghiệm đối ngẫu khả thi tham lam của nới lỏng LP (đối ngẫu yếu).
+
+Kích thước cây tìm kiếm là $O(\prod_{\text{mức}}\deg)\le O(2^R)$ trong trường hợp xấu nhất; mỗi nút tốn $O(R\,C)$ cho cận dưới và rút gọn. Cận trên ban đầu lấy từ thuật toán tham lam.
+
+\subsection{Tham lam Chvátal}
+\begin{theorem}[Chvátal 1979 \cite{chvatal1979}]\label{thm:chvatal}
+Thuật toán tham lam (chọn hàng có $w_r/|S_r\cap U'|$ nhỏ nhất) cho phủ có chi phí $\le H(d)\cdot\mathrm{OPT}$, $d=\max_r|S_r|$.
+\end{theorem}
+\begin{proof}
+Khi một hàng được chọn, mỗi cột mới được phủ nhận “giá” $p_c=w_r/|S_r\cap U'|$; tổng giá bằng chi phí tham lam. Xét một hàng $S$ của nghiệm tối ưu, đánh số các cột của $S$ theo thứ tự bị phủ $c_1,\dots,c_k$. Ngay trước khi $c_j$ bị phủ, $S$ còn ít nhất $k-j+1$ cột chưa phủ, nên tham lam có thể chọn $S$ với tỷ số $\le w_S/(k-j+1)$; do đó $p_{c_j}\le w_S/(k-j+1)$ và $\sum_j p_{c_j}\le w_S H(k)\le w_S H(d)$. Cộng theo các hàng của nghiệm tối ưu (phủ mọi cột) được điều phải chứng minh. Bước loại hàng thừa sau cùng chỉ làm giảm chi phí.
+\end{proof}
+Kiểm thử \code{test\_greedy\_chvatal\_bound} kiểm tra bất đẳng thức này trên các bảng ngẫu nhiên so với nghiệm vét cạn.
+
+\subsection{Tính tối ưu của cả quy trình}
+\begin{lemma}\label{lem:lex}
+Với trọng số \eqref{eq:weight}, nghiệm tối ưu của \eqref{eq:obj}–\eqref{eq:cov} là DNF có (số từ tố, số hội sơ cấp) nhỏ nhất theo thứ tự từ điển trong mọi DNF biểu diễn $f$.
+\end{lemma}
+\begin{proof}
+Với tập $X\subseteq P$: $w(X)=W\cdot\lit(X)+|X|$ và $0\le|X|\le|P|<W$, nên so sánh $w$ là so sánh từ điển $(\lit,|X|)$. Còn phải chỉ ra tối ưu từ điển trên mọi DNF đạt được bởi một DNF chỉ gồm implicant nguyên tố: lấy $D$ tối ưu từ điển; $D$ có số từ tố nhỏ nhất nên theo Định lý~\ref{thm:65} mọi hội sơ cấp của $D$ là nguyên tố.
+\end{proof}
+\begin{corollary}[Dạng tích các tổng]\label{cor:pos}
+Nếu $D=\bigvee_j K_j$ là SOP tối thiểu của $\bar f=(\OFF,\DC)$ thì $\prod_j\overline{K_j}$ (mỗi $\overline{K_j}$ là tổng các từ tố bù, theo De Morgan) là POS tối thiểu của $f$ với cùng số từ tố.
+\end{corollary}
+
+\section{Nhiều đầu ra}
+Thuật toán~\ref{alg:qm} được mở rộng với nhãn: minterm $\sigma$ mang nhãn $T(\sigma)=\{j:\sigma\in\ON_j\cup\DC_j\}$; gộp hai cube cho nhãn là giao hai nhãn (nếu khác rỗng); cube $K$ bị đánh dấu khi có cube gộp với nhãn bằng $T(K)$.
+\begin{proposition}\label{prop:mo}
+(i) Thuật toán gắn nhãn liệt kê đúng tập MO-prime. (ii) Bài toán \eqref{eq:multi} có nghiệm tối ưu chỉ gồm MO-prime.
+\end{proposition}
+\begin{proof}
+(i) Như Định lý~\ref{thm:qm}, mức $k$ chứa mọi cube $n-k$ từ tố có nhãn khác rỗng, và $T(K_0\cup K_1)=T(K_0)\cap T(K_1)$. Nếu có $K'\supsetneq K$ với $T(K')\supseteq T(K)$ thì có cube trung gian $K_1=K\cup K^{\oplus b}\subseteq K'$ với $T(K_1)\supseteq T(K')\supseteq T(K)$, tức $K$ bị đánh dấu; chiều ngược lại hiển nhiên. (ii) Thay mỗi cube $K$ được chọn bằng một MO-prime $K^\ast\supseteq K$ với $T(K^\ast)\supseteq T(K)$: $\lit(K^\ast)\le\lit(K)$, mọi cặp $(j,\sigma)$ được $K$ phủ vẫn được $K^\ast$ phủ; các cube trùng nhau gộp lại nên chi phí không tăng.
+\end{proof}
+Bước chọn kết nối cho từng đầu ra là bài toán phủ thứ cấp nên tổng số đầu vào cổng không được bảo đảm tối ưu; LogicSynth tính cả phương án tối thiểu hóa từng đầu ra độc lập và giữ phương án có ít đầu vào cổng hơn (Mục~\ref{sec:exp-mcnc}).
+
+\section{Ánh xạ công nghệ và kiểm chứng}
+\begin{theorem}\label{thm:map}
+Các luật viết lại cục bộ $\neg a\mapsto a\uparrow a$; $\bigwedge a_i\mapsto\overline{\uparrow(a_i)}$; $\bigvee a_i\mapsto\uparrow(\bar a_i)$ (và đối ngẫu cho NOR), phép tách cổng $q$ đầu vào thành cây cân bằng fan-in $\le k_{\max}$, phép khử cặp đảo $\bar{\bar y}\mapsto y$, phép băm cấu trúc (gộp hai cổng cùng loại, cùng tập đầu vào) và phép xóa cổng không tới được đầu ra đều bảo toàn hàm của mọi đầu ra.
+\end{theorem}
+\begin{proof}
+Quy nạp theo thứ tự tô pô: giả sử mọi tín hiệu đứng trước $g$ có hàm không đổi; mỗi luật thay $g$ bằng một mạch con có cùng hàm theo các đồng nhất thức của Định lý 6.2(e),(f) (được hình thức hóa trong Lean: \code{toNand\_correct}, \code{toNor\_correct}), luật kết hợp của $\wedge,\vee,\oplus$, và $\bar{\bar y}=y$. Hai cổng cùng loại, cùng tập đầu vào (các cổng đều giao hoán) tính cùng hàm. Xóa cổng không nằm trên đường tới đầu ra không ảnh hưởng hàm đầu ra.
+\end{proof}
+Áp dụng cho mạch AND–OR hai mức, các cặp đảo giữa tầng AND và tầng OR triệt tiêu và còn lại đúng mạch NAND–NAND; tính đúng của dạng này được chứng minh riêng trong Lean (\code{nandNand\_correct}).
+
+\begin{proposition}[Kiểm chứng song song bit]
+Với mỗi tín hiệu $s$, giá trị \code{val[s]} sau mô phỏng là bảng chân lý $\llbracket s\rrbracket$ dưới dạng số nguyên $2^n$ bit; mạch đúng $\iff$ $(\llbracket o\rrbracket\oplus\ON_o)\wedge\overline{\DC_o}=0$ với mọi đầu ra $o$. Chi phí $O(|G|\cdot\mathrm{fanin}\cdot2^n/w)$.
+\end{proposition}
+Với $n=16$ và mạch vài trăm cổng, mỗi lần kiểm chứng là vài chục nghìn phép toán từ máy, vì vậy mọi kết quả của LogicSynth đều được kiểm chứng vét cạn trước khi hiển thị (yêu cầu N1).
+
+\section{Mở rộng: tổng hợp không chạy đua}\label{sec:hazardproof}
+\begin{proof}[Chứng minh Định lý~\ref{thm:hazard}]
+($\Leftarrow$) Giả sử $K\ni a,b$. Vì $a,b$ khác nhau ở $x$, $K$ không chứa từ tố của $x$; các đầu vào của cổng AND của $K$ không đổi trong quá trình chuyển nên cổng giữ giá trị 1, và cổng OR luôn có một đầu vào bằng 1. ($\Rightarrow$) Nếu không hội sơ cấp nào chứa cả $a$ và $b$, mọi $K$ bằng 1 tại $a$ chứa từ tố $x^{a_x}$, mọi $K$ bằng 1 tại $b$ chứa $x^{b_x}$. Chọn trễ sao cho mọi cổng AND bằng 1 tại $a$ chuyển về 0 trước khi bất kỳ cổng AND nào bằng 1 tại $b$ chuyển lên 1 (ví dụ trễ của bộ đảo $\bar x$ lớn): trong khoảng đó mọi đầu vào cổng OR bằng 0, đầu ra có xung 0.
+\end{proof}
+Do đó bài toán P4 vẫn là bài toán phủ, với cột là các minterm và các cube 1-chiều $\{a,b\}$; mọi cube như vậy là implicant nên nằm trong một implicant nguyên tố, bài toán luôn có nghiệm. LogicSynth dùng lại toàn bộ bộ giải phủ. Bộ mô phỏng hướng sự kiện (trễ truyền, mỗi cổng một đơn vị) minh họa xung nhiễu trên giao diện; kiểm thử \code{test\_glitch\_only\_if\_static\_hazard} xác nhận: mọi xung nhiễu mô phỏng được đều ứng với một hazard mà định lý chỉ ra.
+
+\section{Cận dưới và độ khó (yêu cầu M7)}\label{sec:hard}
+\begin{proposition}\label{prop:lower}
+Với $n=3k$, hàm ngưỡng $T_n(x)=1\iff k\le|x|\le 2k$ ($|x|$: số bit 1) có đúng $\binom{n}{k,\,k,\,k}=\frac{n!}{(k!)^3}=\Theta(3^n/n)$ implicant nguyên tố. Do đó mọi thuật toán liệt kê $\PI(f)$ cần thời gian $\Omega(3^n/n)$ trong trường hợp xấu nhất.
+\end{proposition}
+\begin{proof}
+Một cube cố định $a$ biến bằng 1, $b$ biến bằng 0 và để tự do $n-a-b$ biến chứa các điểm có trọng số từ $a$ đến $n-b$. Nó là implicant $\iff a\ge k$ và $n-b\le 2k$, tức $b\ge k$. Bỏ một từ tố “=1” cho cube có $a-1$ số 1 cố định; vẫn là implicant $\iff a-1\ge k$. Tương tự với từ tố “=0”. Vậy cube là nguyên tố $\iff a=b=k$. Số cách chọn ba tập rời nhau cỡ $k$ (biến bằng 1, bằng 0, tự do) là $n!/(k!)^3$. Theo công thức Stirling, $\frac{n!}{(k!)^3}\sim\frac{3\sqrt3}{2\pi n}3^n=\Theta(3^n/n)$. Mọi thuật toán phải in ra từng implicant nên cần ít nhất chừng ấy bước.
+\end{proof}
+Kết quả này (Chandra và Markowsky \cite{chandra1978} chứng minh chặn trên $O(3^n/\sqrt n)$ cho mọi hàm) giải thích hiện tượng thời gian tăng khoảng 30 lần khi $n$ tăng 2 trong Bảng 6.3 của giáo trình, và được kiểm chứng bằng chính QM của nhóm với $n=3,6,9,12$ (Bảng~\ref{tab:lower}).
+
+Về bài toán tối ưu: tìm DNF tối thiểu khi cho bảng chân lý là NP-khó (Masek 1979, xem Allender và cộng sự \cite{allender2008}); khi hàm cho dưới dạng công thức, bài toán là $\Sigma_2^p$-đầy đủ \cite{umans2001}. Riêng giai đoạn 2 chứa bài toán phủ tập hợp tổng quát \cite{gimpel1965}, nên theo \cite{dinur2014} không thuật toán đa thức nào đảm bảo tỷ số $(1-\varepsilon)\ln|\ON|$ trừ khi P = NP. Hệ quả với thiết kế thuật toán: (i) dùng thuật toán chính xác (Petrick, nhánh cận) cho kích thước nhỏ và vừa, luôn kèm chứng nhận $LB=UB$; (ii) khi vượt giới hạn, trả về nghiệm khả thi tốt nhất cùng $LB$ và gap thay vì tuyên bố tối ưu; (iii) tham lam Chvátal là phương án dự phòng với bảo đảm $H(d)$ đã chứng minh.
+
+\section{Hình thức hóa bằng Lean 4 (yêu cầu M6)}\label{sec:lean}
+Tệp \code{lean/LogicSynth.lean} chỉ dùng Lean~4 \cite{lean4} core (không cần Mathlib), không có chỗ chứng minh bỏ trống, và được \code{lake build} kiểm tra trong quy trình CI. Bảng~\ref{tab:lean} liệt kê các định lý.
+\begin{table}[h]\centering\small
+\caption{Các định lý đã hình thức hóa.}\label{tab:lean}
+\begin{tabularx}{\textwidth}{@{}lX@{}}\toprule
+\textbf{Tên trong Lean} & \textbf{Nội dung}\\\midrule
+\code{toNand\_correct}, \code{toNor\_correct} & Định lý 6.2(e),(f): phép dịch mọi biểu thức $\{\neg,\wedge,\vee,0,1\}$ sang chỉ NAND / chỉ NOR bảo toàn giá trị tại mọi phép gán (hằng dựng từ biến $x_0$: $1=x_0\uparrow(x_0\uparrow x_0)$).\\
+\code{nandNand\_correct} & Mạch NAND–NAND hai tầng tính đúng mọi DNF (quy nạp theo số hội sơ cấp).\\
+\code{merge\_lemma}, \code{merge\_implicant} & Đồng nhất thức \eqref{eq:merge}; gộp hai implicant khác nhau đúng một biến cho implicant (bước gộp của QM là đúng).\\
+\code{drop\_literal} & Bỏ được một từ tố mà vẫn là implicant thì dạng mới vẫn biểu diễn $f$ và có ít từ tố hơn ngặt.\\
+\code{minimal\_terms\_are\_prime} & Định lý 6.5: trong DNF tối thiểu, không hội sơ cấp nào bỏ được từ tố mà vẫn là implicant.\\
+\code{example\_6\_7}, \code{example\_6\_7\_counts} & Kiểm tra Ví dụ 6.7: dạng tối thiểu bằng DNF hoàn toàn; 6 so với 18 từ tố.\\
+\bottomrule\end{tabularx}\end{table}
+
+Định lý then chốt được phát biểu như sau (trích nguyên văn tệp Lean):
+\begin{lstlisting}[language=Lean]
+def Minimal (f : Env → Bool) (d : Sop) : Prop :=
+  Represents f d ∧ ∀ d' : Sop, Represents f d' → litCount d ≤ litCount d'
+
+theorem minimal_terms_are_prime (f : Env → Bool) (d : Sop) (hmin : Minimal f d)
+    (pre post : Sop) (t1 t2 : Term) (l : Lit) (hd : d = pre ++ (t1 ++ l :: t2) :: post) :
+    ¬ Implicant f (t1 ++ t2) := by
+  intro hK
+  subst hd
+  have h := drop_literal f pre post t1 t2 l hmin.1 hK
+  have hle := hmin.2 _ h.1
+  have hlt := h.2
+  omega
+\end{lstlisting}
+\paragraph{Cấu trúc chứng minh và khó khăn.} Hội sơ cấp được mô hình hóa là \code{List (Nat × Bool)} nên “bỏ một từ tố bất kỳ” là tách \code{t1 ++ l :: t2}; ba bổ đề về phép nối danh sách (\code{termVal\_append}, \code{sopVal\_append}, \code{litCount\_append}) được chứng minh bằng quy nạp cấu trúc. Khó khăn chính là Lean core không có các chiến thuật \code{tauto}, \code{ring} của Mathlib: nhóm giải quyết bằng cách tổng quát hóa mọi biểu thức Bool thành biến (\code{generalize}), phân trường hợp $2^6$ khả năng rồi để \code{decide} kiểm tra; phần số học tuyến tính dùng \code{omega}. Nhờ vậy tệp không phụ thuộc Mathlib và biên dịch nhanh trong CI.

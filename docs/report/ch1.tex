@@ -1,0 +1,26 @@
+\chapter{Mở đầu}
+
+\section{Bài toán thực tiễn}
+Mọi bộ xử lý, bộ điều khiển hay mạch giải mã đều được ghép từ các khối \emph{logic tổ hợp}: đầu ra chỉ phụ thuộc đầu vào hiện tại. Người thiết kế thường mô tả khối đó bằng một bảng chân lý hoặc một biểu thức Boole, rồi phải trả lời hai câu hỏi: \emph{biểu thức nào ngắn nhất biểu diễn đúng hàm này?} và \emph{hiện thực nó bằng những cổng nào mà công nghệ sản xuất có sẵn?} Biểu thức ngắn hơn nghĩa là ít cổng, ít transistor, ít diện tích và điện năng hơn: với hàm $f=\sum m(0,1,2,5,6,7)$ của Ví dụ~6.8 trong giáo trình, dạng tối thiểu giảm 30\% số cổng và 50\% số đầu vào cổng so với dạng chuẩn tắc hoàn toàn \cite{giaotrinh}. Trong công nghệ CMOS, cổng NAND và NOR rẻ nhất (cổng NAND hai đầu vào cần 4 transistor, AND cần 6), nên bước cuối của tổng hợp logic là \emph{ánh xạ công nghệ}: chuyển biểu thức tối thiểu thành mạch chỉ gồm NAND hoặc chỉ gồm NOR.
+
+Các công cụ học tập hiện có thường chỉ vẽ bìa Karnaugh \cite{karnaugh1953} tới 4 biến, hoặc chạy một heuristic (như Espresso \cite{brayton1984,coudert1994}) mà không cho biết kết quả có tối ưu hay không. Đề tài 35 yêu cầu xây dựng \textbf{LogicSynth} — một ứng dụng web nhận bảng chân lý, danh sách minterm hoặc biểu thức (một hay nhiều đầu ra), tìm dạng tối thiểu bằng Quine–McCluskey \cite{quine1952,mccluskey1956} kết hợp phương pháp Petrick \cite{petrick1956} và nhánh cận, ánh xạ sang thư viện cổng cho trước, vẽ sơ đồ mạch và xuất mã Verilog kèm testbench.
+
+\section{Người dùng mục tiêu}
+\begin{itemize}
+\item \textbf{Sinh viên} học Toán rời rạc, Kiến trúc máy tính, Thiết kế số: cần thấy từng bước (bảng gộp, bảng phủ, implicant thiết yếu, các dạng tối thiểu tương đương) để đối chiếu với lời giải tay.
+\item \textbf{Giảng viên}: sinh bài tập và kiểm tra nhanh đáp án, kể cả hàm có điều kiện không xác định.
+\item \textbf{Kỹ sư thiết kế khối nhỏ} (bộ giải mã, logic điều khiển FPGA): cần mạch hai mức có chứng nhận tối ưu, mã Verilog đã kiểm chứng và cảnh báo hiện tượng chạy đua.
+\end{itemize}
+
+\section{Phạm vi và giới hạn}
+LogicSynth giải \emph{chính xác} bài toán tối thiểu hóa hai mức (tổng các tích, tích các tổng) theo tiêu chí số từ tố của giáo trình (Định nghĩa 6.6), với hàm tới 16 biến khi số implicant nguyên tố còn vừa bộ nhớ; khi bài toán phủ quá lớn, nhánh cận dừng theo giới hạn thời gian và báo cáo cận dưới $LB$, cận trên $UB$ và khoảng cách (yêu cầu M4). Sản phẩm không làm tối ưu nhiều mức (factoring, phân rã), không xét mạch tuần tự; mô hình chi phí là số transistor CMOS hoặc bảng chi phí do người dùng nhập, không phải thư viện ô chuẩn của một nhà máy cụ thể.
+
+\section{Đóng góp của nhóm}
+\begin{enumerate}
+\item Mô hình hình thức của toàn bộ chuỗi tổng hợp (Chương~3), gồm cả bài toán nhiều đầu ra và bài toán phủ không chạy đua.
+\item Lõi thuật toán tự cài đặt chỉ dùng thư viện chuẩn Python: bộ phân tích cú pháp, Quine–McCluskey dùng bảng băm (nhanh hơn bản so từng cặp của giáo trình tới 154 lần, Mục~\ref{sec:perf}), rút gọn bảng phủ, Petrick, nhánh cận có chứng nhận, tham lam Chvátal, implicant nguyên tố nhiều đầu ra, ánh xạ NAND/NOR, mô phỏng song song bit, xuất Verilog.
+\item Chứng minh tính đúng cho mọi thuật toán lõi và một kết quả cận dưới: tồn tại hàm có $\Theta(3^n/n)$ implicant nguyên tố, nên giai đoạn 1 của mọi phương pháp liệt kê implicant nguyên tố là mũ (Chương~4).
+\item Hình thức hóa bằng Lean~4 bốn nhóm định lý: hệ \{NAND\}, \{NOR\} đầy đủ; tính đúng của biến đổi AND–OR $\to$ NAND–NAND; bổ đề gộp của Quine–McCluskey; Định lý 6.5 (dạng tối thiểu chỉ gồm implicant nguyên tố).
+\item Hướng mở rộng: phát hiện hazard tĩnh-1 và tổng hợp dạng không chạy đua tối thiểu, kèm mô phỏng trễ cổng hiển thị xung nhiễu trên giao diện.
+\item Bộ kiểm thử 85 ca (đối chứng vét cạn, kiểm thử thuộc tính cho từng bất biến, kiểm thử đột biến), độ phủ nhánh 98\%, và thực nghiệm trên toàn bộ $65\,536$ hàm 4 biến cùng 30 mạch chuẩn MCNC.
+\end{enumerate}
