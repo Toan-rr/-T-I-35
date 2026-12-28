@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogicSynth – tổng hợp mạch logic tổ hợp</title>
+<meta name="claude:search" content="LogicSynth là trình tổng hợp mạch logic tổ hợp: nhập minterm, bảng chân lý, biểu thức Boole hoặc tệp PLA, nhận dạng tối thiểu bằng Quine–McCluskey, Petrick và nhánh cận. Trang hiển thị bìa Karnaugh có tô nhóm, bảng gộp, bảng phủ implicant nguyên tố, sơ đồ mạch NAND/NOR, mã Verilog kèm testbench và mô phỏng hiện tượng chạy đua. Thuộc loại công cụ thiết kế số, tương tự Logic Friday hay Espresso có giao diện.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sky:#4fb3e8;--bg:light-dark(#ffffff,#0b1726);--panel:light-dark(#f4f9fd,#12233a);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9db0c6);--line:light-dark(#d3e3f0,#24405f);--acc:#ff7a1a;--ok:#178a4a;--bad:#c62828}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+pre,.scroll{overflow-x:auto}code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--sky);color:#10223a;padding:18px 16px 14px}
+header .in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+header h1{font-size:clamp(30px,4vw,44px)}
+header p{margin:0;max-width:62ch}
+#be{font-size:14px;background:#ffffffcc;border-radius:999px;padding:3px 12px}
+main{max-width:1240px;margin:auto;padding:18px 16px 40px;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:22px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px;align-self:start}
+label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px}
+textarea{min-height:92px;font-family:"JetBrains Mono",monospace;font-size:14px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{flex:1 1 auto;min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer;padding:0 10px}
+.seg button[aria-pressed=true]{background:#10223a;color:#fff;border-color:#10223a}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chk{display:flex;gap:8px;align-items:center;color:var(--ink)}.chk input{min-height:auto;width:20px;height:20px}
+#go{min-height:48px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
+#go:disabled{opacity:.6;cursor:wait}
+.hint{font-size:13px;color:var(--mute);margin:0}
+</style>
+<header><div class="in"><div><h1>LogicSynth</h1><p>Nhập hàm Boole, nhận dạng tối thiểu có chứng nhận, sơ đồ mạch chỉ NAND hoặc NOR và mã Verilog đã kiểm chứng trên toàn bộ bảng chân lý.</p></div><span id="be">Đang kết nối…</span></div></header>
+<main>
+<form id="fm" autocomplete="off">
+  <div class="seg" role="group" aria-label="Cách nhập">
+    <button type="button" data-mode="minterms" aria-pressed="true">Minterm</button>
+    <button type="button" data-mode="truth" aria-pressed="false">Bảng chân lý</button>
+    <button type="button" data-mode="expr" aria-pressed="false">Biểu thức</button>
+    <button type="button" data-mode="pla" aria-pressed="false">PLA</button>
+  </div>
+  <label>Ví dụ có sẵn<select id="preset"></select></label>
+  <div data-for="minterms" class="row"><label>Số biến n<input id="n" type="number" min="1" max="16" value="4"></label><label>Tên biến<input id="names" placeholder="w x y z"></label></div>
+  <label data-for="minterms">Minterm (f = 1)<input id="minterms" value="0,1,4,5,6,7,13,14,15"></label>
+  <label data-for="minterms truth">Không xác định (don't care)<input id="dontcares" placeholder="vd 10-15"></label>
+  <label data-for="truth" hidden>Cột bảng chân lý (2ⁿ ký tự 0/1/-; mỗi dòng một đầu ra)<textarea id="truth">11100111</textarea></label>
+  <label data-for="expr" hidden>Biểu thức (nhiều đầu ra: <code>s = …; c = …</code>)<textarea id="expr">s = a ⊕ b ⊕ c
+co = ab + ac + bc</textarea></label>
+  <label data-for="expr" class="chk" hidden><input id="single" type="checkbox" checked> Biến một chữ cái (xy'z = x·y'·z)</label>
+  <label data-for="pla" hidden>Nội dung tệp PLA (Espresso)<textarea id="pla">.i 3
+.o 1
+000 1
+001 1
+010 1
+101 1
+110 1
+111 1
+.e</textarea></label>
+  <label data-for="pla" hidden>…hoặc chọn tệp<input id="plafile" type="file" accept=".pla,.txt"></label>
+  <div class="row"><label>Dạng<select id="form"><option value="SOP">Tổng các tích</option><option value="POS">Tích các tổng</option></select></label>
+  <label>Phương pháp phủ<select id="method"><option value="auto">Tự động</option><option value="petrick">Petrick</option><option value="exact">Nhánh cận</option><option value="greedy">Tham lam</option></select></label></div>
+  <div class="row"><label>Thư viện cổng<select id="library"><option value="nand">Chỉ NAND</option><option value="nor">Chỉ NOR</option><option value="aon">AND/OR/NOT</option></select></label>
+  <label>Fan-in tối đa<select id="fanin"><option value="">Không giới hạn</option><option>2</option><option>3</option><option>4</option></select></label></div>
+  <label class="chk"><input id="hazard" type="checkbox"> Phân tích chạy đua (hazard)</label>
+  <button id="go" type="submit">Tổng hợp</button>
+  <p class="hint">Mọi kết quả được kiểm chứng tự động trên toàn bộ 2ⁿ tổ hợp đầu vào.</p>
+</form>
+<section id="out" aria-live="polite"></section>
+</main>
+
+<style>
+#out{display:grid;gap:16px;align-content:start}
+.sum{border-radius:14px;background:#10223a;color:#fff;padding:18px 18px 14px}
+.sum h2{font-size:clamp(22px,3vw,32px);font-family:"JetBrains Mono",monospace;font-weight:400;overflow-wrap:anywhere;line-height:1.3}
+.sum .lbl{color:#9fd4f2;font-size:14px;margin:0 0 4px}
+.figs{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:12px}
+.figs b{display:block;font:600 26px/1.1 Outfit,sans-serif}.figs span{font-size:13px;color:#b8cde0}
+.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.okb{background:#d7f5e3;color:#0d5c31}.badb{background:#fde0e0;color:#8a1515}.warnb{background:#ffe6d1;color:#8a3b00}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid var(--line)}
+.tabs button{border:0;background:none;padding:10px 12px;min-height:44px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;color:var(--mute)}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc);font-weight:600}
+.pane{display:none}.pane.on{display:block}
+.fig{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;overflow-x:auto}
+.fig svg{display:block;max-width:none}
+table{border-collapse:collapse;font-size:14px}th,td{border:1px solid var(--line);padding:4px 7px;text-align:center}
+th{background:var(--panel);font-weight:600}
+.x{color:var(--acc);font-weight:700}.ess{background:color-mix(in srgb,var(--acc) 16%,transparent)}.sel td:first-child{font-weight:700}
+.cols{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.used{color:var(--mute);text-decoration:line-through}
+.err{border:2px solid var(--bad);border-radius:12px;padding:12px 14px;background:color-mix(in srgb,var(--bad) 8%,transparent)}
+.copy{float:right;min-height:36px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer;padding:0 12px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}
+.kv div{background:var(--panel);border-radius:10px;padding:8px 10px}.kv b{display:block;font:600 20px Outfit,sans-serif}
+.sim{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.sim button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 12px;cursor:pointer}
+.empty{color:var(--mute);padding:40px 10px;text-align:center;border:2px dashed var(--line);border-radius:14px}
+</style>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" defer></script>
+<script>
+{
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PRESETS=[
+ {t:'Ví dụ 6.6: Σm(0,1,4,5,6,7,13,14,15)',m:'minterms',n:4,mt:'0,1,4,5,6,7,13,14,15',dc:''},
+ {t:'Ví dụ 6.7: Σm(0,1,2,5,6,7) – phủ chu trình',m:'minterms',n:3,mt:'0,1,2,5,6,7',dc:''},
+ {t:'Số BCD lẻ, mã 10–15 không xác định',m:'minterms',n:4,mt:'1,3,5,7,9',dc:'10-15'},
+ {t:'Đoạn a của LED 7 đoạn (BCD)',m:'minterms',n:4,mt:'0,2,3,5,6,7,8,9',dc:'10-15'},
+ {t:'Bộ cộng đầy đủ (2 đầu ra)',m:'expr',e:'s = a ⊕ b ⊕ c\nco = ab + ac + bc'},
+ {t:'Hazard: f = x\'z + xy',m:'expr',e:"f = x'z + xy",hz:true},
+ {t:'Hàm 8 biến ngẫu nhiên (bảng chân lý)',m:'truth',tt:null},
+];
+const sel=$('#preset');sel.innerHTML='<option value="">— chọn —</option>'+PRESETS.map((p,i)=>`<option value="${i}">${esc(p.t)}</option>`).join('');
+let mode='minterms';
+const setMode=m=>{mode=m;document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));document.querySelectorAll('[data-for]').forEach(e=>e.hidden=!e.dataset.for.split(' ').includes(m))};
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+sel.onchange=()=>{const p=PRESETS[sel.value];if(!p)return;setMode(p.m);
+ if(p.m==='minterms'){$('#n').value=p.n;$('#minterms').value=p.mt;$('#dontcares').value=p.dc;$('#names').value=''}
+ if(p.m==='expr'){$('#expr').value=p.e;$('#single').checked=true}
+ if(p.m==='truth'){let s='',x=12345;for(let i=0;i<256;i++){x=(x*1103515245+12345)&0x7fffffff;s+=(x>>16)&1}$('#truth').value=s;$('#dontcares').value=''}
+ $('#hazard').checked=!!p.hz;run()};
+$('#plafile').onchange=async e=>{const f=e.target.files[0];if(f)$('#pla').value=await f.text()};
+
+// ---- lop ket noi: REST neu co may chu, nguoc lai Pyodide chay chinh thu vien Python ----
+let backend=null;
+const PY=['logicsynth/__init__.py','logicsynth/cube.py','logicsynth/boolfunc.py','logicsynth/parser.py','logicsynth/qm.py','logicsynth/cover.py','logicsynth/minimize.py','logicsynth/kmap.py','logicsynth/netlist.py','logicsynth/verilog.py','logicsynth/schematic.py','logicsynth/hazard.py','logicsynth/pla.py','logicsynth/verify.py','logicsynth/waveform.py','logicsynth_api/__init__.py','logicsynth_api/handlers.py'];
+async function connect(){
+ try{const r=await fetch('api/health');if(r.ok&&(r.headers.get('content-type')||'').includes('json')){backend={call:async(n,q)=>{const r=await fetch('api/'+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q)});const j=await r.json();return r.ok?j:{error:j.detail||'Lỗi máy chủ'}}};$('#be').textContent='Máy chủ FastAPI';return}}catch(e){}
+ $('#be').textContent='Đang tải Python trong trình duyệt…';
+ while(!window.loadPyodide)await new Promise(r=>setTimeout(r,100));
+ const py=await loadPyodide();py.FS.mkdir('logicsynth');py.FS.mkdir('logicsynth_api');
+ let k=0;for(const f of PY){const r=await fetch('py/'+f);if(!r.ok)throw new Error('thiếu '+f);py.FS.writeFile(f,await r.text());$('#be').textContent=`Đang nạp mã nguồn ${++k}/${PY.length}`}
+ py.runPython('import sys; sys.path.insert(0, "."); from logicsynth_api.handlers import call');
+ const call=py.globals.get('call');
+ backend={call:async(n,q)=>JSON.parse(call(n,JSON.stringify(q)))};
+ $('#be').textContent='Python trong trình duyệt (Pyodide)';
+}
+const req=()=>({mode,n:+$('#n').value,names:$('#names').value||null,minterms:$('#minterms').value,dontcares:$('#dontcares').value,
+ truth:$('#truth').value,expr:$('#expr').value,single_letter:$('#single').checked,pla:$('#pla').value,
+ form:$('#form').value,method:$('#method').value,library:$('#library').value,max_fanin:$('#fanin').value?+$('#fanin').value:null,hazard:$('#hazard').checked});
+
+let last=null,lastReq=null,tab='kmap';
+async function run(){
+ const b=$('#go');b.disabled=true;b.textContent='Đang tổng hợp…';
+ try{if(!backend)await connect();lastReq=req();const r=await backend.call('synthesize',lastReq);
+  if(r.error){$('#out').innerHTML=`<div class="err"><b>Không xử lý được dữ liệu vào.</b><br>${esc(r.error)}</div>`}else{last=r;render(r)}}
+ catch(e){$('#out').innerHTML=`<div class="err"><b>Lỗi:</b> ${esc(e.message||e)}</div>`}
+ b.disabled=false;b.textContent='Tổng hợp'}
+$('#fm').onsubmit=e=>{e.preventDefault();run()};
+
+const fmt=x=>Number.isInteger(x)?x:(+x).toFixed(3);
+function render(r){
+ const R=r.results,c=r.circuit;
+ const head=R.map(x=>`${esc(x.name)} = ${esc(x.expression)}`).join('<br>');
+ const lit=R.reduce((a,x)=>a+x.literals,0),can=R.reduce((a,x)=>a+x.canonical_literals,0);
+ const cert=R.every(x=>x.cover.optimal);
+ let h=`<div class="sum"><p class="lbl">Dạng ${R[0].form==='SOP'?'tổng các tích':'tích các tổng'} tối thiểu</p><h2>${head}</h2>
+ <div class="figs"><div><b>${lit}</b><span>từ tố (dạng chuẩn tắc hoàn toàn: ${can})</span></div>
+ <div><b>${c.stats.gates}</b><span>cổng ${esc(c.library.toUpperCase())}, độ sâu ${c.stats.depth}</span></div>
+ <div><b>${fmt(c.stats.cost)}</b><span>transistor CMOS</span></div>
+ <div><b>${r.seconds}s</b><span>thời gian</span></div></div>
+ <p style="margin:12px 0 0">${cert?'<span class="badge okb">Tối ưu đã chứng nhận (LB = UB)</span>':'<span class="badge warnb">Nghiệm khả thi tốt nhất – xem LB/UB</span>'}
+ ${c.verified?` <span class="badge okb">Mạch đúng trên ${c.verified_points.toLocaleString('vi')} điểm</span>`:' <span class="badge badb">Mạch SAI</span>'}</p></div>`;
+ if(r.multi)h+=`<div class="fig" style="background:var(--panel)"><b>Chia sẻ implicant giữa các đầu ra:</b> ${r.multi.mo_primes} implicant nguyên tố nhiều đầu ra; ${r.multi.distinct_terms} cổng AND (độc lập: ${r.multi.independent_terms}); số đầu vào cổng ${r.multi.gate_inputs} (độc lập: ${r.multi.independent_gate_inputs}).<br><code>${r.multi.expressions.map(esc).join('<br>')}</code></div>`;
+ const T=[['kmap','Bìa Karnaugh'],['qm','Quine–McCluskey'],['cover','Bảng phủ'],['circ','Sơ đồ mạch'],['vlog','Verilog'],['hz','Chạy đua']];
+ h+=`<div class="tabs" role="tablist">${T.map(([k,t])=>`<button role="tab" data-t="${k}" aria-selected="${k===tab}">${t}</button>`).join('')}</div>`;
+ h+=`<div class="pane" id="p-kmap">${R.map(x=>x.kmap_svg?`<h3 style="margin:10px 0 6px">${esc(x.name)}</h3><div class="fig">${x.kmap_svg}</div>`:`<p class="hint">Bìa Karnaugh chỉ vẽ tới 6 biến.</p>`).join('')}</div>`;
+ h+=`<div class="pane" id="p-qm">${R.map(qmHtml).join('')}</div>`;
+ h+=`<div class="pane" id="p-cover">${R.map(coverHtml).join('')}</div>`;
+ h+=`<div class="pane" id="p-circ"><div class="kv"><div><b>${c.two_level_stats.gates}</b>cổng trước ánh xạ</div><div><b>${c.stats.gates}</b>cổng sau ánh xạ</div><div><b>${c.stats.gate_inputs}</b>đầu vào cổng</div><div><b>${c.stats.depth}</b>độ sâu</div><div><b>${fmt(c.stats.cost)}</b>chi phí</div></div>
+  <div class="fig">${c.svg||'<p>Mạch quá lớn để vẽ.</p>'}</div></div>`;
+ h+=`<div class="pane" id="p-vlog"><button class="copy" data-c="verilog">Sao chép</button><h3>Mô-đun</h3><pre id="verilog">${esc(c.verilog)}</pre>${c.testbench?`<button class="copy" data-c="tb">Sao chép</button><h3>Testbench vét cạn</h3><pre id="tb">${esc(c.testbench)}</pre>`:''}</div>`;
+ h+=`<div class="pane" id="p-hz">${hzHtml(r)}</div>`;
+ $('#out').innerHTML=h;
+ const show=k=>{tab=k;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===k));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+k))};
+ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.t));show(tab);
+ document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($('#'+b.dataset.c).textContent);b.textContent='Đã chép'}catch(e){b.textContent='Không chép được'}});
+ document.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>sim(b.dataset.tog));
+}
+function qmHtml(x){
+ if(!x.qm_steps)return `<p class="hint">${esc(x.name)}: bảng gộp chỉ hiển thị khi n ≤ 8.</p>`;
+ if(!x.qm_steps.length)return `<p class="hint">${esc(x.name)}: bảng gộp quá lớn để hiển thị.</p>`;
+ return `<h3 style="margin:10px 0 6px">${esc(x.name)} – giai đoạn gộp</h3><div class="cols scroll">`+x.qm_steps.map(col=>`<table><tr><th colspan="3">Cột ${col.index}</th></tr><tr><th>Số bit 1</th><th>Cube</th><th>Minterm</th></tr>`+
+  Object.entries(col.groups).map(([k,es])=>es.map((e,i)=>`<tr>${i?'':`<td rowspan="${es.length}">${k}</td>`}<td class="${e.used?'used':''}"><code>${esc(e.cube)}</code></td><td>${e.minterms.join(',')}</td></tr>`).join('')).join('')+`</table>`).join('')+`</div><p class="hint">Gạch ngang: đã được gộp; không gạch: implicant nguyên tố.</p>`}
+function coverHtml(x){
+ const on=x.on, P=x.primes, cv=x.cover;
+ if(on.length>64||P.length>80)return `<p class="hint">${esc(x.name)}: ${P.length} implicant nguyên tố, ${on.length} minterm – bảng quá lớn để hiển thị.</p>${coverStats(x)}`;
+ return `<h3 style="margin:10px 0 6px">${esc(x.name)} – bảng phủ</h3><div class="scroll"><table><tr><th>Implicant</th><th>Cube</th>${on.map(m=>`<th>m${m}</th>`).join('')}</tr>`+
+  P.map(p=>`<tr class="${p.selected?'sel':''} ${p.essential?'ess':''}"><td>${esc(p.expr)}${p.essential?' ★':''}${p.selected?' ✓':''}</td><td><code>${esc(p.cube)}</code></td>${on.map(m=>`<td>${p.minterms.includes(m)?'<span class="x">×</span>':''}</td>`).join('')}</tr>`).join('')+
+  `</table></div><p class="hint">★ thiết yếu, ✓ được chọn. ${x.alternatives.length>1?`Có ${x.alternatives.length} dạng tối thiểu: <code>${x.alternatives.map(esc).join('</code> hoặc <code>')}</code>`:''}</p>${coverStats(x)}`}
+function coverStats(x){const c=x.cover;return `<div class="kv"><div><b>${esc(c.method)}</b>phương pháp</div><div><b>${c.literal_lb}</b>cận dưới (từ tố)</div><div><b>${c.literals}</b>cận trên (từ tố)</div><div><b>${(c.gap*100).toFixed(2)}%</b>gap</div><div><b>${c.nodes}</b>nút / tích</div><div><b>${c.seconds}s</b>thời gian</div></div><p class="hint">Điều kiện dừng: ${esc(c.stop)}. ${c.log.map(esc).join('; ')}</p>`}
+function hzHtml(r){
+ const x=r.results[0];
+ if(!x.hazards)return `<p class="hint">Bật “Phân tích chạy đua” rồi tổng hợp lại (áp dụng cho dạng tổng các tích).</p>`;
+ const names=r.names;
+ return `<p>${x.hazards.length?`Mạch AND–OR tối thiểu có <b>${x.hazards.length}</b> hazard tĩnh-1: ${x.hazards.map(esc).join('; ')}.`:'Mạch tối thiểu không có hazard tĩnh-1.'}</p>
+ <p>Dạng không chạy đua tối thiểu: <code>${esc(x.hazard_free.expression)}</code> (${x.hazard_free.literals} từ tố).</p>
+ ${r.outputs.length===1&&r.n<=8?`<p class="hint">Chọn giá trị đầu vào, rồi bấm một biến để đảo nó và xem dạng sóng với trễ cổng 1 đơn vị:</p><div class="sim">${names.map(v=>`<label class="chk"><input type="checkbox" data-v="${esc(v)}" checked> ${esc(v)}</label>`).join('')}</div><div class="sim">${names.map(v=>`<button data-tog="${esc(v)}">Đảo ${esc(v)}</button>`).join('')}</div><div id="wave"></div>`:''}`}
+async function sim(v){
+ const before={};document.querySelectorAll('[data-v]').forEach(i=>before[i.dataset.v]=i.checked?1:0);
+ const r=await backend.call('simulate',{...lastReq,before,toggle:v});
+ if(r.error){$('#wave').innerHTML=`<div class="err">${esc(r.error)}</div>`;return}
+ $('#wave').innerHTML=['minimal','hazard_free'].map(k=>`<h3 style="margin:12px 0 6px">${k==='minimal'?'Mạch tối thiểu':'Mạch không chạy đua'} ${r[k].glitch?'<span class="badge badb">có xung nhiễu</span>':'<span class="badge okb">ổn định</span>'}</h3><div class="fig">${r[k].svg}</div>`).join('')}
+$('#out').innerHTML='<div class="empty">Đang chuẩn bị… kết quả của Ví dụ 6.6 sẽ hiện ở đây.</div>';
+run();
+}
+</script>
+</body>
+</html>
