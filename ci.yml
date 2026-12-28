@@ -1,0 +1,42 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cai dat phu thuoc
+        run: pip install -r requirements.txt
+      - name: Kiem tra kieu tinh (mypy)
+        run: mypy
+      - name: Kiem thu + do phu nhanh (nguong 85%)
+        run: pytest --cov --cov-report=term --cov-fail-under=85
+      - name: Kiem thu dot bien (cover.py)
+        if: github.event_name == 'push'
+        env:
+          HYPOTHESIS_PROFILE: mutation
+        run: mutmut run --max-children 2 && mutmut results
+
+  lean:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lean
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cai dat elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Kiem tra tep Lean (khong con sorry)
+        run: |
+          ! grep -n "sorry" LogicSynth.lean
+          lake build
